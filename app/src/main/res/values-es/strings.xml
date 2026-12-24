@@ -30,7 +30,7 @@
     <string name="action_start">Empezar</string>
     <string name="action_tare">Tara</string>
     <string name="action_test">Test</string>
-    <string name="action_test_all">Test máximo (todos)</string>
+    <string name="action_test_all">Test completo</string>
     <string name="action_turn_on">Activar</string>
     <string name="action_warmup">Calentar</string>
     <string name="add_grip">Añadir agarre</string>
@@ -45,7 +45,7 @@
     <string name="asym_trend_hint" formatted="false">Línea discontinua: umbral del 10 %. Por encima, las rutinas añaden una serie extra para la mano más débil.</string>
     <string name="asymmetry_trend">Asimetría (I vs D)</string>
     <string name="avg">Media</string>
-    <string name="avg_sustained">Media sostenida</string>
+    <string name="avg_sustained">Media</string>
     <string name="back">Atrás</string>
     <string name="beeps">Pitidos</string>
     <string name="best_lr">I %1$s · D %2$s kg</string>

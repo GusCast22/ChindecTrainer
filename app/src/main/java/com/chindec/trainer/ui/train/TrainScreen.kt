@@ -83,15 +83,19 @@ fun summarize(
     return routines.map { r ->
         val st = byRoutine[r.id].orEmpty()
         val reps = RoutinePlanner.build(st.map { it.toSpec("") }, baselines.maxes)
-        val work = reps.filter { it.setType != SetType.WARMUP }.ifEmpty { reps }
+        // Intensity range of the main work (warm-up only when there is nothing else; max tests excluded).
+        val notTest = st.filter { it.setType != SetType.TEST.name }
+        val pcts = notTest.filter { it.setType != SetType.WARMUP.name }.ifEmpty { notTest }.flatMap { s ->
+            RoutinePlanner.parseProgression(s.progressionPct).ifEmpty { listOf(s.targetPctLow, s.targetPctHigh) }
+        }
         RoutineSummary(
             routine = r,
             pulls = reps.size,
             minutes = ((RoutinePlanner.estimateDurationSec(reps, countdownSec) + 59) / 60),
             grips = st.map { it.gripId }.distinct().size,
             maxEffort = reps.isNotEmpty() && reps.all { it.isMaxEffort },
-            lowPct = work.minOfOrNull { it.pctLow } ?: 0.0,
-            highPct = work.maxOfOrNull { it.pctHigh } ?: 0.0,
+            lowPct = pcts.minOrNull() ?: 0.0,
+            highPct = pcts.maxOrNull() ?: 0.0,
             intermittent = st.any { it.repsPerSet > 1 },
             warmup = st.isNotEmpty() && st.all { it.setType == SetType.WARMUP.name },
         )

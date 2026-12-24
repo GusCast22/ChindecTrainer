@@ -46,7 +46,7 @@
     <string name="asym_trend_hint" formatted="false">Dashed line: 10% threshold. Above it, routines add an extra set for the weaker hand.</string>
     <string name="asymmetry_trend">Asymmetry (L vs R)</string>
     <string name="avg">Avg</string>
-    <string name="avg_sustained">Sustained avg</string>
+    <string name="avg_sustained">Average</string>
     <string name="back">Back</string>
     <string name="beeps">Beeps</string>
     <string name="best_lr">L %1$s · R %2$s kg</string>

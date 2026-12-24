@@ -276,11 +276,11 @@ private fun PlanPreview(reps: List<PlannedRep>) {
                 Text(first.gripName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 Pill(stringResource(setTypeRes(first.setType)), setTypeColor(first.setType))
             }
-            val onSec = fmt(first.rampSec + first.holdSec, 0)
             val structure = if (first.repsPerSet > 1) {
+                val onSec = fmt(first.rampSec + first.holdSec, 0)
                 stringResource(R.string.plan_sets_reps, sets, first.repsPerSet, onSec, main.first().restAfterSec)
             } else {
-                stringResource(R.string.plan_sets_hold, sets, onSec)
+                stringResource(R.string.plan_sets_hold, sets, fmt(first.holdSec, 0))
             }
             val firstHand = first.hand
             val perSetPct = main.filter { it.hand == firstHand && it.repNumber == 1 }.map { (it.pctLow + it.pctHigh) / 2 }.distinct()
@@ -339,90 +339,96 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
     val rep = if (resting) state.next ?: current else current
     val pulling = state.phase == RunPhase.RAMP || state.phase == RunPhase.HOLD
     val colors = AppTheme.colors
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.pull_n_of, current.index + 1, state.reps.size),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(fmtClock(state.elapsedSec), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        MeterBar((current.index + if (resting) 1f else 0f) / state.reps.size.coerceAtLeast(1), colors.brand, height = 6.dp)
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HandBadge(rep.hand, size = 46.dp)
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                if (resting) {
-                    Text(stringResource(R.string.next_up), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(stringResource(handRes(rep.hand)), style = MaterialTheme.typography.headlineSmall, color = colors.hand(rep.hand))
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    rep.gripName + " · " + setLine(rep),
+                    stringResource(R.string.pull_n_of, current.index + 1, state.reps.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(fmtClock(state.elapsedSec), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            MeterBar((current.index + if (resting) 1f else 0f) / state.reps.size.coerceAtLeast(1), colors.brand, height = 6.dp)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HandBadge(rep.hand, size = 46.dp)
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    if (resting) {
+                        Text(stringResource(R.string.next_up), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(stringResource(handRes(rep.hand)), style = MaterialTheme.typography.headlineSmall, color = colors.hand(rep.hand))
+                    Text(
+                        rep.gripName + " · " + setLine(rep),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Pill(stringResource(setTypeRes(rep.setType)), setTypeColor(rep.setType))
+            }
+
+            if (state.paused) Banner(stringResource(R.string.paused_hint), kind = BannerKind.INFO, title = stringResource(R.string.paused))
+
+            val total = state.phaseTotalMs.coerceAtLeast(1L)
+            val secLeft = ceil(state.phaseRemainingMs / 1000.0).toInt()
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                PhaseRing(
+                    progress = state.phaseRemainingMs.toFloat() / total,
+                    color = phaseColor,
+                    modifier = Modifier.size(256.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            phaseLabel(state, current),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = phaseColor,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.5.sp,
+                        )
+                        if (pulling) {
+                            Text(fmt(liveKg ?: 0.0, 1), fontFamily = NumeralFamily, fontSize = 66.sp, color = phaseColor)
+                            Text(stringResource(R.string.kg_and_seconds, secLeft), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            Text(fmtClock(secLeft), fontFamily = NumeralFamily, fontSize = 76.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text(stringResource(R.string.seconds_word), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+
+            TargetLine(state, rep)
+            val best = listOfNotNull(rep.maxKg, state.sessionBest(rep.gripId, rep.hand)).maxOrNull()
+            val scale = listOfNotNull(rep.targetHighKg?.times(1.3), best?.times(1.15), state.repPeakKg * 1.1, liveKg?.times(1.1), 20.0).max()
+            ForceGauge(
+                valueKg = if (pulling) liveKg else null,
+                scaleMaxKg = scale,
+                zoneLow = rep.targetLowKg,
+                zoneHigh = rep.targetHighKg,
+                peakKg = if (pulling) state.repPeakKg else null,
+                referenceKg = if (rep.isMaxEffort) best else null,
+                color = if (pulling) phaseColor else colors.idle,
+            )
+            if (pulling && state.bodyWeightKg > 0 && liveKg != null) {
+                Text(
+                    stringResource(R.string.pct_bw_value, fmt(StrengthMath.pctBodyWeight(liveKg, state.bodyWeightKg), 0)) +
+                        "  ·  " + stringResource(R.string.peak_value, fmt(state.repPeakKg, 1)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Pill(stringResource(setTypeRes(rep.setType)), setTypeColor(rep.setType))
+
+            val last = state.lastResult
+            if (resting && last != null) LastPullCard(last)
         }
-
-        if (state.paused) Banner(stringResource(R.string.paused_hint), kind = BannerKind.INFO, title = stringResource(R.string.paused))
-
-        val total = state.phaseTotalMs.coerceAtLeast(1L)
-        val secLeft = ceil(state.phaseRemainingMs / 1000.0).toInt()
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            PhaseRing(
-                progress = state.phaseRemainingMs.toFloat() / total,
-                color = phaseColor,
-                modifier = Modifier.size(232.dp),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        phaseLabel(state, current),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = phaseColor,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.5.sp,
-                    )
-                    if (pulling) {
-                        Text(fmt(liveKg ?: 0.0, 1), fontFamily = NumeralFamily, fontSize = 66.sp, color = phaseColor)
-                        Text(stringResource(R.string.kg_and_seconds, secLeft), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Text(fmtClock(secLeft), fontFamily = NumeralFamily, fontSize = 76.sp, color = MaterialTheme.colorScheme.onSurface)
-                        Text(stringResource(R.string.seconds_word), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        }
-
-        TargetLine(state, rep)
-        val best = listOfNotNull(rep.maxKg, state.sessionBest(rep.gripId, rep.hand)).maxOrNull()
-        val scale = listOfNotNull(rep.targetHighKg?.times(1.3), best?.times(1.15), state.repPeakKg * 1.1, liveKg?.times(1.1), 20.0).max()
-        ForceGauge(
-            valueKg = if (pulling) liveKg else null,
-            scaleMaxKg = scale,
-            zoneLow = rep.targetLowKg,
-            zoneHigh = rep.targetHighKg,
-            peakKg = if (pulling) state.repPeakKg else null,
-            referenceKg = if (rep.isMaxEffort) best else null,
-            color = if (pulling) phaseColor else colors.idle,
-        )
-        if (pulling && state.bodyWeightKg > 0 && liveKg != null) {
-            Text(
-                stringResource(R.string.pct_bw_value, fmt(StrengthMath.pctBodyWeight(liveKg, state.bodyWeightKg), 0)) +
-                    "  ·  " + stringResource(R.string.peak_value, fmt(state.repPeakKg, 1)),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        val last = state.lastResult
-        if (resting && last != null) LastPullCard(last)
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Controls stay at the bottom, within thumb reach.
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             OutlinedButton(onClick = if (state.paused) actions.onResume else actions.onPause, modifier = Modifier.weight(1f)) {
                 Text(stringResource(if (state.paused) R.string.action_resume else R.string.action_pause))
             }

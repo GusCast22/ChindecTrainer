@@ -80,6 +80,7 @@ fun ScreenScaffold(
     Scaffold(
         modifier = modifier,
         containerColor = containerColor,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = if (topLevel) WindowInsets(0, 0, 0, 0) else WindowInsets.navigationBars,
         topBar = {
             TopAppBar(
