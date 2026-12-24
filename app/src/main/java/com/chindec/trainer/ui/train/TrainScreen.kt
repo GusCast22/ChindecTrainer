@@ -1,0 +1,261 @@
+package com.chindec.trainer.ui.train
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.chindec.trainer.AppContainer
+import com.chindec.trainer.R
+import com.chindec.trainer.ble.LinkState
+import com.chindec.trainer.data.GripEntity
+import com.chindec.trainer.data.RoutineEntity
+import com.chindec.trainer.data.RoutineStepEntity
+import com.chindec.trainer.data.SeedData
+import com.chindec.trainer.data.StrengthRow
+import com.chindec.trainer.data.StrengthSummary
+import com.chindec.trainer.data.toSpec
+import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.domain.RoutinePlanner
+import com.chindec.trainer.domain.SetType
+import com.chindec.trainer.ui.LocalChrome
+import com.chindec.trainer.ui.LocalNav
+import com.chindec.trainer.ui.components.ConnectionBanner
+import com.chindec.trainer.ui.components.EmptyNote
+import com.chindec.trainer.ui.components.Panel
+import com.chindec.trainer.ui.components.Pill
+import com.chindec.trainer.ui.components.ScreenScaffold
+import com.chindec.trainer.ui.components.SectionHeader
+import com.chindec.trainer.ui.components.StrengthPanel
+import com.chindec.trainer.ui.components.fmt
+import com.chindec.trainer.ui.components.presetDescRes
+import com.chindec.trainer.ui.components.routineDescription
+import com.chindec.trainer.ui.components.routineTitle
+import com.chindec.trainer.ui.components.routineTitleOf
+import com.chindec.trainer.ui.theme.AppTheme
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/** What a routine card shows, derived from its steps and the user's maxes. */
+data class RoutineSummary(
+    val routine: RoutineEntity,
+    val pulls: Int,
+    val minutes: Int,
+    val grips: Int,
+    val maxEffort: Boolean,
+    val lowPct: Double,
+    val highPct: Double,
+    val intermittent: Boolean,
+    val warmup: Boolean,
+)
+
+fun summarize(
+    routines: List<RoutineEntity>,
+    steps: List<RoutineStepEntity>,
+    baselines: BaselineSet,
+    countdownSec: Int,
+): List<RoutineSummary> {
+    val byRoutine = steps.groupBy { it.routineId }
+    return routines.map { r ->
+        val st = byRoutine[r.id].orEmpty()
+        val reps = RoutinePlanner.build(st.map { it.toSpec("") }, baselines.maxes)
+        val work = reps.filter { it.setType != SetType.WARMUP }.ifEmpty { reps }
+        RoutineSummary(
+            routine = r,
+            pulls = reps.size,
+            minutes = ((RoutinePlanner.estimateDurationSec(reps, countdownSec) + 59) / 60),
+            grips = st.map { it.gripId }.distinct().size,
+            maxEffort = reps.isNotEmpty() && reps.all { it.isMaxEffort },
+            lowPct = work.minOfOrNull { it.pctLow } ?: 0.0,
+            highPct = work.maxOfOrNull { it.pctHigh } ?: 0.0,
+            intermittent = st.any { it.repsPerSet > 1 },
+            warmup = st.isNotEmpty() && st.all { it.setType == SetType.WARMUP.name },
+        )
+    }
+}
+
+class TrainActions(
+    val onTestGrip: (GripEntity) -> Unit = {},
+    val onTestAll: () -> Unit = {},
+    val onWarmup: () -> Unit = {},
+    val onRun: (RoutineEntity) -> Unit = {},
+    val onEdit: (RoutineEntity) -> Unit = {},
+    val onNew: () -> Unit = {},
+)
+
+@Composable
+fun TrainScreen(container: AppContainer) {
+    val profile by container.activeProfile.collectAsStateWithLifecycle()
+    val grips by container.grips.collectAsStateWithLifecycle()
+    val baselines by container.baselines.collectAsStateWithLifecycle()
+    val settings by container.settings.settings.collectAsStateWithLifecycle()
+    val routines by remember { container.repo.observeRoutines() }.collectAsStateWithLifecycle(emptyList())
+    val steps by remember { container.repo.observeAllSteps() }.collectAsStateWithLifecycle(emptyList())
+    val nav = LocalNav.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val rows = remember(grips, baselines, profile) { StrengthSummary.rows(grips, baselines, profile?.bodyWeightKg ?: 0.0) }
+    val summaries = remember(routines, steps, baselines, settings.countdownSec) {
+        summarize(routines, steps, baselines, settings.countdownSec)
+    }
+    fun runPreset(key: String) {
+        routines.firstOrNull { it.presetKey == key }?.let { nav.runRoutine(it.id) }
+    }
+    TrainContent(
+        profileName = profile?.name,
+        rows = rows,
+        summaries = summaries,
+        link = LocalChrome.current.link,
+        actions = TrainActions(
+            onTestGrip = { nav.testGrip(it.id) },
+            onTestAll = { runPreset(SeedData.MAX_TEST) },
+            onWarmup = { runPreset(SeedData.WARMUP) },
+            onRun = { nav.runRoutine(it.id) },
+            onEdit = { r ->
+                if (r.isPreset) {
+                    scope.launch {
+                        val name = context.getString(R.string.copy_name, context.routineTitleOf(r))
+                        val desc = presetDescRes(r.presetKey)?.let { context.getString(it) } ?: r.description
+                        container.repo.duplicateRoutine(r.id, name, desc)?.let { nav.editRoutine(it) }
+                    }
+                } else {
+                    nav.editRoutine(r.id)
+                }
+            },
+            onNew = { nav.newRoutine() },
+        ),
+    )
+}
+
+@Composable
+fun TrainContent(
+    profileName: String?,
+    rows: List<StrengthRow>,
+    summaries: List<RoutineSummary>,
+    link: LinkState,
+    actions: TrainActions,
+    nowMs: Long = System.currentTimeMillis(),
+) {
+    val presets = summaries.filter { it.routine.isPreset }
+        .sortedBy { SeedData.presetOrder.indexOf(it.routine.presetKey).let { i -> if (i < 0) 99 else i } }
+    val custom = summaries.filter { !it.routine.isPreset }.sortedBy { it.routine.name.lowercase() }
+    ScreenScaffold(title = stringResource(R.string.tab_train)) { pad ->
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { ConnectionBanner(link, showSearching = false) }
+            item {
+                StrengthPanel(
+                    rows = rows,
+                    profileName = profileName,
+                    nowMs = nowMs,
+                    onTestGrip = actions.onTestGrip,
+                    onTestAll = actions.onTestAll,
+                    onWarmup = actions.onWarmup,
+                )
+            }
+            item { SectionHeader(stringResource(R.string.builtin_routines)) }
+            item {
+                Text(
+                    stringResource(R.string.builtin_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            items(presets, key = { it.routine.id }) { s -> RoutineCard(s, actions) }
+            item {
+                SectionHeader(stringResource(R.string.my_routines)) {
+                    TextButton(onClick = actions.onNew) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Text(stringResource(R.string.action_new))
+                    }
+                }
+            }
+            if (custom.isEmpty()) item { EmptyNote(stringResource(R.string.my_routines_empty)) }
+            items(custom, key = { it.routine.id }) { s -> RoutineCard(s, actions) }
+        }
+    }
+}
+
+@Composable
+private fun RoutineCard(s: RoutineSummary, actions: TrainActions) {
+    val r = s.routine
+    Panel(onClick = { actions.onRun(r) }, contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(routineTitle(r), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val desc = routineDescription(r)
+                if (desc.isNotBlank()) {
+                    Text(
+                        desc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    Pill(stringResource(R.string.minutes_short, s.minutes), MaterialTheme.colorScheme.onSurfaceVariant)
+                    val intensityColor = when {
+                        s.maxEffort -> AppTheme.colors.bad
+                        s.warmup -> AppTheme.colors.rest
+                        s.highPct >= 80 -> AppTheme.colors.brand
+                        s.highPct >= 60 -> AppTheme.colors.warn
+                        else -> AppTheme.colors.good
+                    }
+                    Pill(
+                        when {
+                            s.maxEffort -> stringResource(R.string.intensity_max)
+                            s.pulls == 0 -> "–"
+                            else -> stringResource(R.string.pct_range, fmt(s.lowPct, 0), fmt(s.highPct, 0))
+                        },
+                        intensityColor,
+                    )
+                    Pill(stringResource(R.string.pulls_count, s.pulls), MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (s.intermittent) Pill(stringResource(R.string.repeaters), MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                FilledTonalIconButton(onClick = { actions.onRun(r) }) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.action_start))
+                }
+                IconButton(onClick = { actions.onEdit(r) }) {
+                    Icon(
+                        Icons.Filled.Edit,
+                        contentDescription = stringResource(if (r.isPreset) R.string.action_customize else R.string.action_edit),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Rounds to the nearest 0.5 kg for display/speech. */
+fun roundHalf(kg: Double): Double = (kg * 2).roundToInt() / 2.0

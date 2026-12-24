@@ -9,25 +9,36 @@ data class StepSpec(
     val targetPctHigh: Double,
     /** Optional per-set progression, e.g. [40, 60, 80]. Overrides low/high when not empty. */
     val progressionPct: List<Double> = emptyList(),
-    /** Manual max (kg) instead of the latest baseline test. */
+    /** Manual max (kg) instead of the latest max test. */
     val manualMaxKg: Double? = null,
     val rampSec: Double,
     val holdSec: Double,
+    /** Rest after a hand's set, before the next set. */
     val restSec: Int,
+    /** Rest between the two hands' sets. */
     val switchSec: Int,
     val handSequence: HandSequence,
+    /** Repetitions per set (intermittent / repeater protocols). */
+    val repsPerSet: Int = 1,
+    /** Rest between repetitions inside a set ("off" time). */
+    val repRestSec: Int = 3,
 )
 
 data class PlannedRep(
     val index: Int,
+    /** Index of the routine step this rep comes from. */
+    val stepIndex: Int,
     val gripId: Long,
     val gripName: String,
     val setType: SetType,
     val setNumber: Int,
     val totalSets: Int,
+    val repNumber: Int,
+    val repsPerSet: Int,
     val hand: Hand,
     val pctLow: Double,
     val pctHigh: Double,
+    /** The max this rep is scaled to (latest max test for this grip/hand, or manual). */
     val maxKg: Double?,
     val targetLowKg: Double?,
     val targetHighKg: Double?,
@@ -36,6 +47,9 @@ data class PlannedRep(
     val restAfterSec: Int,
 ) {
     val targetMidKg: Double? get() = if (targetLowKg != null && targetHighKg != null) (targetLowKg + targetHighKg) / 2 else null
+    /** First repetition of a hand's set: preceded by a countdown. Later reps follow a short "off". */
+    val firstInSet: Boolean get() = repNumber == 1
+    val isMaxEffort: Boolean get() = setType == SetType.TEST
 }
 
 object RoutinePlanner {
@@ -61,6 +75,11 @@ object RoutinePlanner {
         }
     }
 
+    /**
+     * Expands steps into individual reps. Targets are scaled to each hand's own max for that grip
+     * (latest max test) so both hands train at the same relative intensity. Max-effort (TEST)
+     * reps carry the previous max for reference but no target zone.
+     */
     fun build(
         steps: List<StepSpec>,
         maxes: Map<Pair<Long, Hand>, Double>,
@@ -68,29 +87,36 @@ object RoutinePlanner {
         extraWeakSet: Boolean = false,
     ): List<PlannedRep> {
         val reps = ArrayList<PlannedRep>()
-        fun add(step: StepSpec, setType: SetType, setNumber: Int, totalSets: Int, hand: Hand, low: Double, high: Double, rest: Int) {
+        fun addSet(stepIndex: Int, step: StepSpec, setType: SetType, setNumber: Int, totalSets: Int, hand: Hand, low: Double, high: Double, restAfterSet: Int) {
             val max = step.manualMaxKg ?: maxes[step.gripId to hand]
-            reps.add(
-                PlannedRep(
-                    index = reps.size,
-                    gripId = step.gripId,
-                    gripName = step.gripName,
-                    setType = setType,
-                    setNumber = setNumber,
-                    totalSets = totalSets,
-                    hand = hand,
-                    pctLow = low,
-                    pctHigh = high,
-                    maxKg = max,
-                    targetLowKg = max?.let { StrengthMath.targetKg(it, low, loadFactor) },
-                    targetHighKg = max?.let { StrengthMath.targetKg(it, high, loadFactor) },
-                    rampSec = step.rampSec,
-                    holdSec = step.holdSec,
-                    restAfterSec = rest,
-                ),
-            )
+            val maxEffort = setType == SetType.TEST
+            val reps0 = step.repsPerSet.coerceAtLeast(1)
+            for (r in 1..reps0) {
+                reps.add(
+                    PlannedRep(
+                        index = reps.size,
+                        stepIndex = stepIndex,
+                        gripId = step.gripId,
+                        gripName = step.gripName,
+                        setType = setType,
+                        setNumber = setNumber,
+                        totalSets = totalSets,
+                        repNumber = r,
+                        repsPerSet = reps0,
+                        hand = hand,
+                        pctLow = if (maxEffort) 100.0 else low,
+                        pctHigh = if (maxEffort) 100.0 else high,
+                        maxKg = max,
+                        targetLowKg = if (maxEffort) null else max?.let { StrengthMath.targetKg(it, low, loadFactor) },
+                        targetHighKg = if (maxEffort) null else max?.let { StrengthMath.targetKg(it, high, loadFactor) },
+                        rampSec = step.rampSec,
+                        holdSec = step.holdSec,
+                        restAfterSec = if (r < reps0) step.repRestSec else restAfterSet,
+                    ),
+                )
+            }
         }
-        for (step in steps) {
+        steps.forEachIndexed { stepIndex, step ->
             val hands = handOrder(step.handSequence, step.gripId, maxes)
             val sets = step.sets.coerceAtLeast(1)
             for (set in 1..sets) {
@@ -102,7 +128,7 @@ object RoutinePlanner {
                 }
                 hands.forEachIndexed { i, hand ->
                     val rest = if (i < hands.lastIndex) step.switchSec else step.restSec
-                    add(step, step.setType, set, sets, hand, low, high, rest)
+                    addSet(stepIndex, step, step.setType, set, sets, hand, low, high, rest)
                 }
             }
             if (extraWeakSet && step.setType == SetType.WORK && step.manualMaxKg == null) {
@@ -110,11 +136,15 @@ object RoutinePlanner {
                 val r = maxes[step.gripId to Hand.RIGHT]
                 val asym = if (l != null && r != null) StrengthMath.asymmetry(l, r) else null
                 if (asym != null && asym.flagged && asym.weaker != null) {
-                    add(step, SetType.EXTRA, sets + 1, sets + 1, asym.weaker, step.targetPctLow, step.targetPctHigh, step.restSec)
+                    addSet(stepIndex, step, SetType.EXTRA, sets + 1, sets + 1, asym.weaker, step.targetPctLow, step.targetPctHigh, step.restSec)
                 }
             }
         }
         if (reps.isNotEmpty()) reps[reps.lastIndex] = reps.last().copy(restAfterSec = 0)
         return reps
     }
+
+    /** Estimated wall-clock duration: countdown before each set + ramp + hold + rests. */
+    fun estimateDurationSec(reps: List<PlannedRep>, countdownSec: Int): Int =
+        reps.sumOf { r -> (if (r.firstInSet) countdownSec else 0) + r.rampSec + r.holdSec + r.restAfterSec }.toInt()
 }

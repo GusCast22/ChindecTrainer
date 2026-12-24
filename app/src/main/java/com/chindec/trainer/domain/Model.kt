@@ -1,8 +1,9 @@
 package com.chindec.trainer.domain
 
-enum class Hand(val code: String, val label: String) {
-    LEFT("L", "Left"),
-    RIGHT("R", "Right");
+/** Domain enums carry no UI text: labels live in string resources (English + Spanish). */
+enum class Hand(val code: String) {
+    LEFT("L"),
+    RIGHT("R");
 
     fun other(): Hand = if (this == LEFT) RIGHT else LEFT
 
@@ -12,42 +13,15 @@ enum class Hand(val code: String, val label: String) {
     }
 }
 
-enum class SessionType(val label: String) { TEST("Test"), ROUTINE("Routine") }
+enum class SessionType { TEST, ROUTINE }
 
-enum class SetType(val label: String) {
-    TEST("Test"),
-    WARMUP("Warm-up"),
-    WORK("Work"),
-    EXTRA("Extra (weak side)"),
-}
+enum class SetType { TEST, WARMUP, WORK, EXTRA }
 
-enum class Freshness(val label: String) { FRESH("Fresh"), FATIGUED("Fatigued") }
+enum class Freshness { FRESH, FATIGUED }
 
-enum class PainStatus(val label: String, val description: String, val advice: String) {
-    GREEN(
-        "Green",
-        "Mild stiffness ≤ 2/10 that fades during the warm-up",
-        "Proceed as planned.",
-    ),
-    AMBER(
-        "Amber",
-        "Worsens during the warm-up or persists the next day",
-        "Reduce load 20–30% or do gentle open-hand extension work only.",
-    ),
-    RED(
-        "Red",
-        "Sharp localized A2/A4 pulley pain, swelling or a pop",
-        "STOP the session. Do not load the finger and get it assessed.",
-    ),
-}
+enum class PainStatus { GREEN, AMBER, RED }
 
-enum class HandSequence(val label: String) {
-    WEAKER_FIRST("Weaker first"),
-    LEFT_FIRST("Left first"),
-    RIGHT_FIRST("Right first"),
-    LEFT_ONLY("Left only"),
-    RIGHT_ONLY("Right only"),
-}
+enum class HandSequence { WEAKER_FIRST, LEFT_FIRST, RIGHT_FIRST, LEFT_ONLY, RIGHT_ONLY }
 
 /** One force reading. [tMs] is on the SystemClock.elapsedRealtime() time base. */
 data class ForceSample(val tMs: Long, val kg: Double)

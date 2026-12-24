@@ -26,7 +26,6 @@ class StrengthMathTest {
         assertEquals(12.0, a.pct, 1e-9)
         assertEquals(Hand.RIGHT, a.weaker)
         assertTrue(a.flagged)
-        assertTrue(a.recommendation.contains("right hand"))
     }
 
     @Test fun symmetricAndDegenerateCases() {

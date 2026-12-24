@@ -13,8 +13,8 @@ android {
         applicationId = "com.chindec.trainer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -32,10 +32,20 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric (Room migration + Roborazzi screenshot tests) needs the merged resources.
+        unitTests.isIncludeAndroidResources = true
     }
+}
+
+tasks.withType<Test>().configureEach {
+    // Record screenshots into app/build/outputs/roborazzi/ on every unit-test run.
+    systemProperty("roborazzi.test.record", "true")
+    systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+    maxHeapSize = "2g"
 }
 
 dependencies {
@@ -59,4 +69,12 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

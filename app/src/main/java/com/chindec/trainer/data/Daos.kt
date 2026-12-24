@@ -37,8 +37,17 @@ interface GripDao {
     @Query("SELECT * FROM grips ORDER BY sortOrder, name")
     suspend fun getAll(): List<GripEntity>
 
+    @Query("SELECT * FROM grips ORDER BY sortOrder, name")
+    fun observeAll(): Flow<List<GripEntity>>
+
     @Query("SELECT COUNT(*) FROM grips")
     suspend fun count(): Int
+
+    @Query("SELECT * FROM grips WHERE presetKey = :key LIMIT 1")
+    suspend fun byPresetKey(key: String): GripEntity?
+
+    @Query("SELECT * FROM grips WHERE id = :id")
+    suspend fun get(id: Long): GripEntity?
 
     @Insert
     suspend fun insert(g: GripEntity): Long
@@ -57,6 +66,12 @@ abstract class RoutineDao {
 
     @Query("SELECT COUNT(*) FROM routines")
     abstract suspend fun count(): Int
+
+    @Query("SELECT * FROM routines")
+    abstract suspend fun getAll(): List<RoutineEntity>
+
+    @Query("SELECT * FROM routines WHERE presetKey = :key LIMIT 1")
+    abstract suspend fun byPresetKey(key: String): RoutineEntity?
 
     @Query("SELECT * FROM routine_steps WHERE routineId = :routineId ORDER BY orderIndex")
     abstract suspend fun steps(routineId: Long): List<RoutineStepEntity>
@@ -102,14 +117,38 @@ interface SessionDao {
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("DELETE FROM sessions WHERE profileId = :profileId")
+    suspend fun deleteForProfile(profileId: Long)
+
     @Query("SELECT * FROM sessions ORDER BY startedAt DESC")
     fun observeAll(): Flow<List<SessionEntity>>
 
     @Query("SELECT * FROM sessions ORDER BY startedAt")
     suspend fun getAll(): List<SessionEntity>
 
+    @Query("SELECT * FROM sessions WHERE profileId = :profileId ORDER BY startedAt DESC")
+    fun observeForProfile(profileId: Long): Flow<List<SessionEntity>>
+
     @Insert
     suspend fun insertPull(p: PullEntity): Long
+
+    @Query("DELETE FROM pulls WHERE id = :id")
+    suspend fun deletePull(id: Long)
+
+    @Query("SELECT COUNT(*) FROM pulls WHERE sessionId = :sessionId")
+    suspend fun pullCount(sessionId: Long): Int
+
+    @Query(
+        "SELECT p.* FROM pulls p JOIN sessions s ON p.sessionId = s.id " +
+            "WHERE s.profileId = :profileId ORDER BY p.timestamp",
+    )
+    fun observePullsForProfile(profileId: Long): Flow<List<PullEntity>>
+
+    @Query(
+        "SELECT p.* FROM pulls p JOIN sessions s ON p.sessionId = s.id " +
+            "WHERE s.profileId = :profileId AND p.setType = 'TEST' ORDER BY p.timestamp DESC",
+    )
+    fun observeTestPullsForProfile(profileId: Long): Flow<List<PullEntity>>
 
     @Query("SELECT * FROM pulls WHERE sessionId = :sessionId ORDER BY timestamp")
     suspend fun pulls(sessionId: Long): List<PullEntity>

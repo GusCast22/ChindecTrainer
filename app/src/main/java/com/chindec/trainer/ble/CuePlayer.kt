@@ -7,10 +7,62 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.speech.tts.TextToSpeech
+import com.chindec.trainer.R
 import com.chindec.trainer.data.SettingsRepository
+import java.util.Locale
 
-/** Audio + haptic cues for countdown, ramp, hold start/end and rest completion. */
-class CuePlayer(context: Context, private val settings: SettingsRepository) {
+/** Audio, haptic and spoken cues for countdown, ramp, hold start/end and rests. */
+class CuePlayer(private val context: Context, private val settings: SettingsRepository) {
+
+    private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
+
+    /** Starts the text-to-speech engine (call when a session screen opens). */
+    fun prepareVoice() {
+        val existing = tts
+        if (existing != null) {
+            if (ttsReady) applyLanguage(existing)
+            return
+        }
+        try {
+            tts = TextToSpeech(context.applicationContext) { status ->
+                ttsReady = status == TextToSpeech.SUCCESS
+                tts?.let { if (ttsReady) applyLanguage(it) }
+            }
+        } catch (e: RuntimeException) {
+            tts = null
+        }
+    }
+
+    /** Speaks in the app's UI language (English or Spanish), whatever the phone's TTS default. */
+    private fun applyLanguage(t: TextToSpeech) {
+        val tag = context.getString(R.string.tts_language)
+        try {
+            val r = t.setLanguage(Locale.forLanguageTag(tag))
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.getDefault())
+        } catch (e: RuntimeException) {
+            // keep engine default
+        }
+    }
+
+    /** Speaks [text], replacing anything still being said. No-op when voice cues are off. */
+    fun speak(text: String) {
+        if (!settings.settings.value.voiceEnabled || !ttsReady) return
+        try {
+            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cue")
+        } catch (e: RuntimeException) {
+            // engine died
+        }
+    }
+
+    fun stopVoice() {
+        try {
+            tts?.stop()
+        } catch (e: RuntimeException) {
+            // ignore
+        }
+    }
 
     private val tone: ToneGenerator? = try {
         ToneGenerator(AudioManager.STREAM_MUSIC, 100)

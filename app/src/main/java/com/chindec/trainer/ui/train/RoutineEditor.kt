@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -29,12 +30,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chindec.trainer.AppContainer
+import com.chindec.trainer.R
 import com.chindec.trainer.data.GripEntity
 import com.chindec.trainer.data.RoutineEntity
 import com.chindec.trainer.data.RoutineStepEntity
@@ -45,8 +48,12 @@ import com.chindec.trainer.ui.components.ChipRow
 import com.chindec.trainer.ui.components.IntField
 import com.chindec.trainer.ui.components.NumberField
 import com.chindec.trainer.ui.components.OptionalNumberField
+import com.chindec.trainer.ui.components.Panel
 import com.chindec.trainer.ui.components.ScreenScaffold
-import com.chindec.trainer.ui.components.SectionCard
+import com.chindec.trainer.ui.components.gripName
+import com.chindec.trainer.ui.components.handSequenceRes
+import com.chindec.trainer.ui.components.setTypeRes
+import com.chindec.trainer.ui.theme.AppTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,24 +66,21 @@ data class EditableStep(val key: Long, val step: RoutineStepEntity)
 
 data class EditorState(
     val loaded: Boolean = false,
-    val routine: RoutineEntity = RoutineEntity(name = "New routine"),
+    val routine: RoutineEntity = RoutineEntity(name = ""),
     val steps: List<EditableStep> = emptyList(),
 )
 
 class RoutineEditorViewModel(private val c: AppContainer, private val routineId: Long) : ViewModel() {
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
-    val grips: StateFlow<List<GripEntity>> =
-        c.repo.observeGrips().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val grips: StateFlow<List<GripEntity>> = c.repo.observeGrips().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     private var nextKey = 1L
 
     init {
         viewModelScope.launch {
-            if (routineId != 0L) {
-                val r = c.repo.routine(routineId)
-                val steps = c.repo.steps(routineId)
-                if (r != null) _state.value = EditorState(true, r, steps.map { EditableStep(nextKey++, it) })
-                else _state.update { it.copy(loaded = true) }
+            val r = if (routineId != 0L) c.repo.routine(routineId) else null
+            if (r != null) {
+                _state.value = EditorState(true, r, c.repo.steps(routineId).map { EditableStep(nextKey++, it) })
             } else {
                 _state.update { it.copy(loaded = true) }
             }
@@ -90,8 +94,8 @@ class RoutineEditorViewModel(private val c: AppContainer, private val routineId:
         val grip = grips.value.firstOrNull()?.id ?: 0L
         val last = _state.value.steps.lastOrNull()?.step
         val step = last?.copy(id = 0) ?: RoutineStepEntity(
-            routineId = routineId, orderIndex = 0, gripId = grip, setType = SetType.WORK.name, sets = 3,
-            targetPctLow = 80.0, targetPctHigh = 85.0,
+            routineId = 0, orderIndex = 0, gripId = grip, setType = SetType.WORK.name, sets = 3,
+            targetPctLow = 80.0, targetPctHigh = 85.0, rampSec = 1.5, holdSec = 7.0, restSec = 75, switchSec = 45,
         )
         _state.update { it.copy(steps = it.steps + EditableStep(nextKey++, step)) }
     }
@@ -107,14 +111,26 @@ class RoutineEditorViewModel(private val c: AppContainer, private val routineId:
         val i = list.indexOfFirst { it.key == key }
         val j = i + delta
         if (i < 0 || j !in list.indices) return@update st
-        val tmp = list[i]; list[i] = list[j]; list[j] = tmp
+        val tmp = list[i]
+        list[i] = list[j]
+        list[j] = tmp
         st.copy(steps = list)
     }
 
-    fun save(onDone: () -> Unit) {
+    fun save(defaultName: String, onDone: () -> Unit) {
         val st = _state.value
         viewModelScope.launch {
-            c.repo.saveRoutine(st.routine.copy(name = st.routine.name.ifBlank { "Routine" }), st.steps.map { it.step })
+            // Built-in routines are never overwritten: saving one creates an editable copy.
+            val r = if (st.routine.isPreset) RoutineEntity(name = st.routine.name, description = st.routine.description) else st.routine
+            c.repo.saveRoutine(r.copy(name = r.name.ifBlank { defaultName }), st.steps.map { it.step })
+            onDone()
+        }
+    }
+
+    fun delete(onDone: () -> Unit) {
+        val r = _state.value.routine
+        viewModelScope.launch {
+            if (r.id != 0L && !r.isPreset) c.repo.deleteRoutine(r.id)
             onDone()
         }
     }
@@ -122,15 +138,25 @@ class RoutineEditorViewModel(private val c: AppContainer, private val routineId:
 
 @Composable
 fun RoutineEditorScreen(container: AppContainer, routineId: Long, onBack: () -> Unit) {
-    val vm: RoutineEditorViewModel = viewModel { RoutineEditorViewModel(container, routineId) }
+    val vm: RoutineEditorViewModel = viewModel(key = "edit-$routineId") { RoutineEditorViewModel(container, routineId) }
     val st by vm.state.collectAsStateWithLifecycle()
     val grips by vm.grips.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf(false) }
+    val defaultName = stringResource(R.string.routine_default_name)
 
     ScreenScaffold(
-        title = if (routineId == 0L) "New routine" else "Edit routine",
+        title = stringResource(if (routineId == 0L) R.string.new_routine else R.string.edit_routine),
         topLevel = false,
         onBack = onBack,
-        actions = { TextButton(onClick = { vm.save(onBack) }, enabled = st.loaded) { Text("SAVE") } },
+        showProfile = false,
+        actions = {
+            if (st.routine.id != 0L && !st.routine.isPreset) {
+                IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete)) }
+            }
+            TextButton(onClick = { vm.save(defaultName, onBack) }, enabled = st.loaded && st.steps.isNotEmpty()) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
     ) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize(),
@@ -138,18 +164,31 @@ fun RoutineEditorScreen(container: AppContainer, routineId: Long, onBack: () -> 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                OutlinedTextField(st.routine.name, vm::setName, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(st.routine.name, vm::setName, label = { Text(stringResource(R.string.name)) }, modifier = Modifier.fillMaxWidth())
             }
             item {
-                OutlinedTextField(st.routine.description, vm::setDescription, label = { Text("Description") }, modifier = Modifier.fillMaxWidth())
-            }
-            itemsIndexed(st.steps, key = { _, s -> s.key }) { index, es ->
-                StepEditor(index, es, grips, vm)
+                OutlinedTextField(st.routine.description, vm::setDescription, label = { Text(stringResource(R.string.description)) }, modifier = Modifier.fillMaxWidth())
             }
             item {
-                Button(onClick = vm::addStep, modifier = Modifier.fillMaxWidth()) { Text("Add step") }
+                Text(stringResource(R.string.editor_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            itemsIndexed(st.steps, key = { _, s -> s.key }) { index, es -> StepEditor(index, es, grips, vm) }
+            item {
+                OutlinedButton(onClick = vm::addStep, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Add, contentDescription = null)
+                    Text(stringResource(R.string.add_step))
+                }
             }
         }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delete_routine_title)) },
+            text = { Text(stringResource(R.string.delete_routine_text)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; vm.delete(onBack) }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 }
 
@@ -157,52 +196,60 @@ fun RoutineEditorScreen(container: AppContainer, routineId: Long, onBack: () -> 
 private fun StepEditor(index: Int, es: EditableStep, grips: List<GripEntity>, vm: RoutineEditorViewModel) {
     val s = es.step
     val key = es.key
-    SectionCard("Step ${index + 1}") {
+    val type = enumOrNull<SetType>(s.setType) ?: SetType.WORK
+    Panel(title = stringResource(R.string.step_n, index + 1)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             GripPicker(grips, s.gripId, Modifier.weight(1f)) { id -> vm.updateStep(key) { it.copy(gripId = id) } }
-            IconButton(onClick = { vm.move(key, -1) }) { Icon(Icons.Filled.KeyboardArrowUp, "Move up") }
-            IconButton(onClick = { vm.move(key, 1) }) { Icon(Icons.Filled.KeyboardArrowDown, "Move down") }
-            IconButton(onClick = { vm.removeStep(key) }) { Icon(Icons.Filled.Delete, "Delete step") }
+            IconButton(onClick = { vm.move(key, -1) }) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.move_up)) }
+            IconButton(onClick = { vm.move(key, 1) }) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.move_down)) }
+            IconButton(onClick = { vm.removeStep(key) }) { Icon(Icons.Filled.Delete, stringResource(R.string.action_delete), tint = AppTheme.colors.bad) }
         }
         ChipRow(
-            listOf(SetType.WARMUP, SetType.WORK),
-            enumOrNull<SetType>(s.setType),
-            label = { it.label },
+            options = listOf(SetType.WARMUP, SetType.WORK, SetType.TEST),
+            selected = type,
             onSelect = { t -> vm.updateStep(key) { it.copy(setType = t.name) } },
-        )
+        ) { stringResource(setTypeRes(it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IntField("Sets", s.sets, { v -> vm.updateStep(key) { it.copy(sets = v) } }, Modifier.weight(1f), min = 1)
-            NumberField("Target % low", s.targetPctLow, { v -> vm.updateStep(key) { it.copy(targetPctLow = v) } }, Modifier.weight(1f))
-            NumberField("Target % high", s.targetPctHigh, { v -> vm.updateStep(key) { it.copy(targetPctHigh = v) } }, Modifier.weight(1f))
+            IntField(stringResource(R.string.sets), s.sets, { v -> vm.updateStep(key) { it.copy(sets = v) } }, Modifier.weight(1f), min = 1, max = 50)
+            IntField(stringResource(R.string.reps_per_set), s.repsPerSet, { v -> vm.updateStep(key) { it.copy(repsPerSet = v) } }, Modifier.weight(1f), min = 1, max = 50)
         }
-        OutlinedTextField(
-            value = s.progressionPct,
-            onValueChange = { v -> vm.updateStep(key) { it.copy(progressionPct = v) } },
-            label = { Text("Per-set progression % (optional, e.g. 40,60,80)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        OptionalNumberField(
-            "Manual max kg (blank = latest baseline test)",
-            s.manualMaxKg,
-            { v -> vm.updateStep(key) { it.copy(manualMaxKg = v) } },
-            Modifier.fillMaxWidth(),
-        )
+        if (type != SetType.TEST) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumberField(stringResource(R.string.target_low), s.targetPctLow, { v -> vm.updateStep(key) { it.copy(targetPctLow = v) } }, Modifier.weight(1f), suffix = "%")
+                NumberField(stringResource(R.string.target_high), s.targetPctHigh, { v -> vm.updateStep(key) { it.copy(targetPctHigh = v) } }, Modifier.weight(1f), suffix = "%")
+            }
+            OutlinedTextField(
+                value = s.progressionPct,
+                onValueChange = { v -> vm.updateStep(key) { it.copy(progressionPct = v) } },
+                label = { Text(stringResource(R.string.progression)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OptionalNumberField(
+                stringResource(R.string.manual_max),
+                s.manualMaxKg,
+                { v -> vm.updateStep(key) { it.copy(manualMaxKg = v) } },
+                Modifier.fillMaxWidth(),
+                suffix = "kg",
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField("Ramp s", s.rampSec, { v -> vm.updateStep(key) { it.copy(rampSec = v) } }, Modifier.weight(1f))
-            NumberField("Hold s", s.holdSec, { v -> if (v > 0) vm.updateStep(key) { it.copy(holdSec = v) } }, Modifier.weight(1f))
+            NumberField(stringResource(R.string.ramp_s), s.rampSec, { v -> if (v >= 0) vm.updateStep(key) { it.copy(rampSec = v) } }, Modifier.weight(1f), suffix = "s")
+            NumberField(stringResource(R.string.hold_s), s.holdSec, { v -> if (v > 0) vm.updateStep(key) { it.copy(holdSec = v) } }, Modifier.weight(1f), suffix = "s")
+            if (s.repsPerSet > 1) {
+                IntField(stringResource(R.string.off_s), s.repRestSec, { v -> vm.updateStep(key) { it.copy(repRestSec = v) } }, Modifier.weight(1f), suffix = "s")
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IntField("Rest s", s.restSec, { v -> vm.updateStep(key) { it.copy(restSec = v) } }, Modifier.weight(1f))
-            IntField("Hand switch s", s.switchSec, { v -> vm.updateStep(key) { it.copy(switchSec = v) } }, Modifier.weight(1f))
+            IntField(stringResource(R.string.switch_s), s.switchSec, { v -> vm.updateStep(key) { it.copy(switchSec = v) } }, Modifier.weight(1f), suffix = "s")
+            IntField(stringResource(R.string.rest_s), s.restSec, { v -> vm.updateStep(key) { it.copy(restSec = v) } }, Modifier.weight(1f), suffix = "s")
         }
-        Text("Hand sequence", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.hand_sequence), style = MaterialTheme.typography.labelLarge)
         ChipRow(
-            HandSequence.entries.toList(),
-            enumOrNull<HandSequence>(s.handSequence),
-            label = { it.label },
+            options = HandSequence.entries.toList(),
+            selected = enumOrNull<HandSequence>(s.handSequence),
             onSelect = { h -> vm.updateStep(key) { it.copy(handSequence = h.name) } },
-        )
+        ) { stringResource(handSequenceRes(it)) }
     }
 }
 
@@ -211,11 +258,11 @@ private fun GripPicker(grips: List<GripEntity>, selected: Long, modifier: Modifi
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(grips.firstOrNull { it.id == selected }?.name ?: "Choose grip")
+            Text(grips.firstOrNull { it.id == selected }?.let { gripName(it) } ?: stringResource(R.string.choose_grip))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             grips.forEach { g ->
-                DropdownMenuItem(text = { Text("${g.name} (${g.localName})") }, onClick = {
+                DropdownMenuItem(text = { Text(gripName(g)) }, onClick = {
                     onSelect(g.id)
                     open = false
                 })

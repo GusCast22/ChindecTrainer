@@ -38,11 +38,11 @@ object BlePermissions {
 
     fun hasRequired(context: Context): Boolean = missing(context).isEmpty()
 
-    fun describeMissing(context: Context): String {
+    fun missingKinds(context: Context): Set<PermissionKind> {
         val missing = missing(context)
-        val parts = ArrayList<String>()
-        if (missing.contains(Manifest.permission.BLUETOOTH_SCAN)) parts.add("Nearby devices")
-        if (missing.contains(Manifest.permission.ACCESS_FINE_LOCATION)) parts.add("Precise location")
-        return if (parts.isEmpty()) "" else parts.joinToString(" + ") + " permission needed to read the scale"
+        val kinds = LinkedHashSet<PermissionKind>()
+        if (missing.contains(Manifest.permission.BLUETOOTH_SCAN)) kinds.add(PermissionKind.NEARBY_DEVICES)
+        if (missing.contains(Manifest.permission.ACCESS_FINE_LOCATION)) kinds.add(PermissionKind.LOCATION)
+        return kinds
     }
 }

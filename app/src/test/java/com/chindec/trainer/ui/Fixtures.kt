@@ -1,0 +1,312 @@
+package com.chindec.trainer.ui
+
+import android.content.Context
+import com.chindec.trainer.R
+import com.chindec.trainer.ble.LinkState
+import com.chindec.trainer.ble.LinkStatus
+import com.chindec.trainer.ble.LivePacket
+import com.chindec.trainer.ble.MfgEntry
+import com.chindec.trainer.ble.RawPacket
+import com.chindec.trainer.ble.SeenDevice
+import com.chindec.trainer.data.GripEntity
+import com.chindec.trainer.data.ProfileEntity
+import com.chindec.trainer.data.PullEntity
+import com.chindec.trainer.data.RoutineEntity
+import com.chindec.trainer.data.RoutineStepEntity
+import com.chindec.trainer.data.SeedData
+import com.chindec.trainer.data.SessionEntity
+import com.chindec.trainer.data.StrengthRow
+import com.chindec.trainer.data.StrengthSummary
+import com.chindec.trainer.data.toSpec
+import com.chindec.trainer.domain.AnalysisParams
+import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.domain.Baselines
+import com.chindec.trainer.domain.DecodeResult
+import com.chindec.trainer.domain.ForceAnalysis
+import com.chindec.trainer.domain.ForceSample
+import com.chindec.trainer.domain.Freshness
+import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.MaxTestProtocol
+import com.chindec.trainer.domain.PainStatus
+import com.chindec.trainer.domain.PlannedRep
+import com.chindec.trainer.domain.RoutinePlanner
+import com.chindec.trainer.domain.SessionType
+import com.chindec.trainer.domain.SetType
+import com.chindec.trainer.domain.TestPull
+import com.chindec.trainer.ui.components.gripNameOf
+import com.chindec.trainer.ui.components.presetDescRes
+import com.chindec.trainer.ui.components.routineTitleOf
+import com.chindec.trainer.ui.live.LivePull
+import com.chindec.trainer.ui.live.LiveState
+import com.chindec.trainer.ui.live.SavedPull
+import com.chindec.trainer.ui.train.RepResult
+import com.chindec.trainer.ui.train.RoutineSummary
+import com.chindec.trainer.ui.train.RunPhase
+import com.chindec.trainer.ui.train.RunnerState
+import com.chindec.trainer.ui.train.summarize
+import java.time.Instant
+import kotlin.math.sin
+
+/** Deterministic sample data for screenshot tests. */
+object Fixtures {
+    val NOW: Long = Instant.parse("2026-12-20T18:00:00Z").toEpochMilli()
+    private const val DAY = 86_400_000L
+    const val BW = 72.0
+    private const val COUNTDOWN = 5
+
+    val alex = ProfileEntity(id = 1, name = "Alex", bodyWeightKg = BW, createdAt = NOW - 120 * DAY)
+    val sam = ProfileEntity(id = 2, name = "Sam", bodyWeightKg = 58.5, createdAt = NOW - 40 * DAY)
+
+    val grips: List<GripEntity> = SeedData.grips.mapIndexed { i, g -> g.copy(id = i + 1L) }
+    private val gripIds: Map<String, Long> = grips.associate { it.presetKey!! to it.id }
+    private val hc = gripIds.getValue(SeedData.HALF_CRIMP)
+    private val oh = gripIds.getValue(SeedData.OPEN_HAND)
+
+    val link = LinkState(
+        LinkStatus.RECEIVING, deviceName = "IF_B7", address = "D4:3F:8A:21:7C:05", rssi = -61,
+        sampleRateHz = 10.0, target = "IF_B7",
+    )
+    val searching = LinkState(LinkStatus.SCANNING, target = "IF_B7")
+    val chrome = Chrome(link, listOf(alex, sam), alex)
+
+    // ---------------------------------------------------------------- routines
+
+    fun routineId(key: String): Long = SeedData.presetOrder.indexOf(key) + 1L
+
+    private const val CUSTOM_ID = 50L
+
+    val routines: List<RoutineEntity> = SeedData.presets.map { p ->
+        RoutineEntity(id = routineId(p.key), name = p.name, isPreset = true, presetKey = p.key, createdAt = NOW - 120 * DAY)
+    } + RoutineEntity(id = CUSTOM_ID, name = "Board day (short)", description = "Half crimp 4 × 7 s, open hand 2 × 7 s", createdAt = NOW - 10 * DAY)
+
+    val steps: List<RoutineStepEntity> = SeedData.presets.flatMap { p ->
+        SeedData.presetSteps(p, gripIds)!!.map { it.copy(routineId = routineId(p.key)) }
+    } + listOf(
+        RoutineStepEntity(routineId = CUSTOM_ID, orderIndex = 0, gripId = hc, setType = SetType.WORK.name, sets = 4, targetPctLow = 80.0, targetPctHigh = 85.0),
+        RoutineStepEntity(routineId = CUSTOM_ID, orderIndex = 1, gripId = oh, setType = SetType.WORK.name, sets = 2, targetPctLow = 75.0, targetPctHigh = 80.0),
+    )
+
+    fun routine(key: String): RoutineEntity = routines.first { it.presetKey == key }
+
+    // ---------------------------------------------------------------- history
+
+    /** Max tests: days ago → grip key → (left, right) best kg. */
+    private val tests: List<Pair<Int, Map<String, Pair<Double, Double>>>> = listOf(
+        63 to mapOf(SeedData.HALF_CRIMP to (41.0 to 44.5), SeedData.OPEN_HAND to (36.0 to 37.5), SeedData.THREE_FINGER to (30.5 to 34.0)),
+        42 to mapOf(SeedData.HALF_CRIMP to (42.5 to 46.0), SeedData.OPEN_HAND to (37.2 to 38.6), SeedData.THREE_FINGER to (31.8 to 35.5)),
+        21 to mapOf(SeedData.HALF_CRIMP to (44.0 to 47.4), SeedData.OPEN_HAND to (38.9 to 40.0), SeedData.THREE_FINGER to (32.6 to 36.8)),
+        2 to mapOf(SeedData.HALF_CRIMP to (45.2 to 48.6), SeedData.OPEN_HAND to (40.1 to 41.0), SeedData.THREE_FINGER to (33.5 to 37.9)),
+    )
+
+    class History(val sessions: List<SessionEntity>, val pulls: List<PullEntity>)
+
+    private fun buildHistory(): History {
+        val sessions = ArrayList<SessionEntity>()
+        val pulls = ArrayList<PullEntity>()
+        var pullId = 1L
+        fun gripName(id: Long) = grips.first { it.id == id }.name
+        tests.forEachIndexed { i, (daysAgo, values) ->
+            val sid = 100L + i
+            val start = NOW - daysAgo * DAY
+            sessions += SessionEntity(
+                id = sid, profileId = alex.id, profileName = alex.name, type = SessionType.TEST.name,
+                routineId = routineId(SeedData.MAX_TEST), routineName = "Max strength test", startedAt = start,
+                endedAt = start + 15 * 60_000L, bodyWeightKg = BW, freshness = Freshness.FRESH.name,
+                painStatus = PainStatus.GREEN.name,
+            )
+            var t = start
+            for ((key, lr) in values) {
+                val gid = gripIds.getValue(key)
+                for (attempt in 1..2) for (hand in Hand.entries) {
+                    val best = if (hand == Hand.LEFT) lr.first else lr.second
+                    val peak = if (attempt == 1) best - 0.7 else best
+                    pulls += PullEntity(
+                        id = pullId++, sessionId = sid, gripId = gid, gripName = gripName(gid), hand = hand.code,
+                        setType = SetType.TEST.name, setIndex = attempt, timestamp = t, peakKg = peak, avgKg = peak * 0.94,
+                        durationSec = 6.8, rampSec = 1.2, holdSec = 5.0, sampleCount = 68, sampleRateHz = 10.0,
+                    )
+                    t += 70_000L
+                }
+            }
+        }
+        // One strength session, a little tired.
+        val sid = 200L
+        val start = NOW - 5 * DAY
+        sessions += SessionEntity(
+            id = sid, profileId = alex.id, profileName = alex.name, type = SessionType.ROUTINE.name,
+            routineId = routineId(SeedData.STRENGTH), routineName = "Strength 80–85% · 3 grips", startedAt = start,
+            endedAt = start + 24 * 60_000L, bodyWeightKg = BW, freshness = Freshness.FATIGUED.name,
+            painStatus = PainStatus.AMBER.name, notes = "Left ring finger a bit sore",
+        )
+        var t = start
+        for (rep in reps(null, SeedData.STRENGTH)) {
+            val target = rep.targetMidKg ?: continue
+            pulls += PullEntity(
+                id = pullId++, sessionId = sid, gripId = rep.gripId, gripName = gripName(rep.gripId), hand = rep.hand.code,
+                setType = rep.setType.name, setIndex = rep.setNumber, timestamp = t, peakKg = target + 1.1, avgKg = target - 0.3,
+                durationSec = 9.0, rampSec = 1.3, holdSec = 7.0, targetKg = target, targetPctLow = rep.pctLow,
+                targetPctHigh = rep.pctHigh, timeInZonePct = 82.0, sampleCount = 90, sampleRateHz = 10.0,
+            )
+            t += 70_000L
+        }
+        return History(sessions.sortedByDescending { it.startedAt }, pulls)
+    }
+
+    /** Baselines from the max tests only (needed before [reps] can scale the training session). */
+    val baselines: BaselineSet = Baselines.compute(
+        tests.flatMapIndexed { i, (daysAgo, values) ->
+            values.flatMap { (key, lr) ->
+                listOf(
+                    TestPull(100L + i, gripIds.getValue(key), Hand.LEFT, lr.first, NOW - daysAgo * DAY),
+                    TestPull(100L + i, gripIds.getValue(key), Hand.RIGHT, lr.second, NOW - daysAgo * DAY),
+                )
+            }
+        },
+    )
+
+    val history: History = buildHistory()
+
+    fun rows(b: BaselineSet = baselines): List<StrengthRow> = StrengthSummary.rows(grips, b, BW)
+
+    fun summaries(b: BaselineSet = baselines): List<RoutineSummary> = summarize(routines, steps, b, COUNTDOWN)
+
+    // ---------------------------------------------------------------- force traces
+
+    /** A one-hand pull: rest, ramp, hold around [peak] with a little wobble, release. */
+    fun pullCurve(peak: Double, holdSec: Double = 7.0, t0: Long = 0L, rampSec: Double = 1.2): List<ForceSample> {
+        val hz = 10
+        val total = 0.5 + rampSec + holdSec + 0.6 + 0.5
+        return List((total * hz).toInt()) { i ->
+            val t = i.toDouble() / hz
+            val holdEnd = 0.5 + rampSec + holdSec
+            val kg = when {
+                t < 0.5 -> 0.3
+                t < 0.5 + rampSec -> 0.3 + (peak * 0.96 - 0.3) * ((t - 0.5) / rampSec)
+                t < holdEnd -> peak * (0.965 + 0.025 * sin(t * 2.1) + 0.01 * sin(t * 7.3))
+                t < holdEnd + 0.6 -> peak * 0.95 * (1 - (t - holdEnd) / 0.6)
+                else -> 0.2
+            }
+            ForceSample(t0 + i * 100L, kg)
+        }
+    }
+
+    fun result(rep: PlannedRep, peak: Double, t0: Long = 0L): RepResult {
+        val samples = pullCurve(peak, rep.holdSec, t0, rep.rampSec)
+        val holdStart = t0 + ((0.5 + rep.rampSec) * 1000).toLong()
+        val holdEnd = holdStart + (rep.holdSec * 1000).toLong()
+        val window = samples.filter { it.tMs in holdStart..holdEnd }
+        val low = rep.targetLowKg
+        val high = rep.targetHighKg
+        val inZone = if (low != null && high != null && window.isNotEmpty()) window.count { it.kg in low..high } * 100.0 / window.size else null
+        return RepResult(
+            rep = rep, peakKg = samples.maxOf { it.kg }, avgKg = window.map { it.kg }.average(), timeInZonePct = inZone,
+            samples = samples, holdStartMs = holdStart, holdEndMs = holdEnd, skipped = false,
+        )
+    }
+
+    // ---------------------------------------------------------------- runner
+
+    /** Planned reps of a preset; grip names are localized when a [ctx] is given. */
+    fun reps(ctx: Context?, key: String): List<PlannedRep> {
+        val specs = steps.filter { it.routineId == routineId(key) }.sortedBy { it.orderIndex }.map { s ->
+            val g = grips.first { it.id == s.gripId }
+            s.toSpec(ctx?.gripNameOf(g) ?: g.name)
+        }
+        return RoutinePlanner.build(specs, baselines.maxes, extraWeakSet = true)
+    }
+
+    fun runnerSetup(ctx: Context, key: String = SeedData.STRENGTH): RunnerState {
+        val r = reps(ctx, key)
+        return RunnerState(
+            loading = false, title = ctx.routineTitleOf(routine(key)),
+            description = presetDescRes(key)?.let { ctx.getString(it) }.orEmpty(), reps = r,
+            estimatedSec = RoutinePlanner.estimateDurationSec(r, COUNTDOWN), bodyWeightKg = BW, profileName = alex.name,
+        )
+    }
+
+    fun runnerHold(ctx: Context): Pair<RunnerState, Double> {
+        val base = runnerSetup(ctx)
+        val i = 2
+        val rep = base.reps[i]
+        val mid = rep.targetMidKg!!
+        val state = base.copy(
+            index = i, phase = RunPhase.HOLD, phaseTotalMs = (rep.holdSec * 1000).toLong(), phaseRemainingMs = 3_400L,
+            results = base.reps.take(i).mapIndexed { k, r -> result(r, r.targetMidKg!! + 0.6, k * 60_000L) },
+            repPeakKg = mid + 0.5, elapsedSec = 205,
+        )
+        return state to mid + 0.2
+    }
+
+    fun runnerRest(ctx: Context): RunnerState {
+        val base = runnerSetup(ctx)
+        val i = 1
+        val rep = base.reps[i]
+        return base.copy(
+            index = i, phase = RunPhase.REST, phaseTotalMs = rep.restAfterSec * 1000L, phaseRemainingMs = 48_000L,
+            results = base.reps.take(i + 1).mapIndexed { k, r -> result(r, r.targetMidKg!! + 0.4, k * 60_000L) },
+            elapsedSec = 120,
+        )
+    }
+
+    private fun maxTest(ctx: Context): RunnerState {
+        val g = grips.first()
+        val name = ctx.gripNameOf(g)
+        val r = RoutinePlanner.build(listOf(MaxTestProtocol.step(g.id, name)), baselines.maxes)
+        return RunnerState(
+            loading = false, title = ctx.getString(R.string.max_test_title, name), description = ctx.getString(R.string.max_test_desc),
+            reps = r, estimatedSec = RoutinePlanner.estimateDurationSec(r, COUNTDOWN), bodyWeightKg = BW, profileName = alex.name,
+        )
+    }
+
+    /** Right hand, first attempt, currently above the previous max (48.6 kg). */
+    fun maxTestHold(ctx: Context): Pair<RunnerState, Double> {
+        val s = maxTest(ctx)
+        return s.copy(
+            index = 1, phase = RunPhase.HOLD, phaseTotalMs = 5_000L, phaseRemainingMs = 2_100L,
+            results = listOf(result(s.reps[0], 45.0)), repPeakKg = 49.3, elapsedSec = 75,
+        ) to 48.9
+    }
+
+    fun maxTestDone(ctx: Context): RunnerState {
+        val s = maxTest(ctx)
+        val peaks = listOf(45.0, 49.3, 45.9, 48.1)
+        return s.copy(
+            index = s.reps.lastIndex, phase = RunPhase.DONE,
+            results = s.reps.mapIndexed { i, r -> result(r, peaks[i], i * 70_000L) }, elapsedSec = 4 * 60 + 40,
+        )
+    }
+
+    // ---------------------------------------------------------------- live
+
+    fun live(): Pair<LiveState, List<ForceSample>> {
+        val trace = pullCurve(46.4, holdSec = 6.0, t0 = 50_000L)
+        val m = ForceAnalysis.analyze(trace, AnalysisParams())!!
+        val pending = LivePull(trace, m.peakKg, m.avgKg, m.durationSec, m.windowStartMs, m.windowEndMs, hc)
+        val saved = listOf(
+            SavedPull(901, hc, "Half Crimp", Hand.LEFT, 45.6, 42.8, NOW - 95_000L),
+            SavedPull(902, hc, "Half Crimp", Hand.RIGHT, 48.1, 45.0, NOW - 40_000L),
+        )
+        return LiveState(gripId = hc, pulling = false, peakKg = m.peakKg, pending = pending, sessionId = 900, saved = saved) to trace
+    }
+
+    // ---------------------------------------------------------------- inspector
+
+    private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+
+    private val payload = bytes(0x0B, 0x16, 0x52, 0x0A, 0x01, 0x00, 0x2F, 0x00, 0x00, 0x01, 0x10, 0x22, 0x00, 0x00)
+
+    val packet = LivePacket(
+        packet = RawPacket(
+            address = "D4:3F:8A:21:7C:05", name = "IF_B7", rssi = -61, timestampMs = 0L,
+            manufacturer = listOf(MfgEntry(0x0100, payload)),
+            rawRecord = bytes(0x02, 0x01, 0x06, 0x06, 0x09, 0x49, 0x46, 0x5F, 0x42, 0x37, 0x11, 0xFF, 0x00, 0x01) + payload,
+        ),
+        entry = MfgEntry(0x0100, payload),
+        decode = DecodeResult.Ok(raw = 4130, grossKg = 41.30, netKg = 41.30),
+    )
+
+    val devices = listOf(
+        SeenDevice("D4:3F:8A:21:7C:05", "IF_B7", -61, 0L, 1532, listOf(0x0100)),
+        SeenDevice("6C:1D:EB:90:44:A2", null, -84, 0L, 37, listOf(0x004C)),
+    )
+}

@@ -1,0 +1,359 @@
+package com.chindec.trainer.ui.progress
+
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.chindec.trainer.AppContainer
+import com.chindec.trainer.R
+import com.chindec.trainer.data.GripEntity
+import com.chindec.trainer.data.PullEntity
+import com.chindec.trainer.data.RoutineEntity
+import com.chindec.trainer.data.SessionEntity
+import com.chindec.trainer.data.StrengthRow
+import com.chindec.trainer.data.StrengthSummary
+import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.PainStatus
+import com.chindec.trainer.domain.SessionType
+import com.chindec.trainer.domain.SetType
+import com.chindec.trainer.domain.StrengthMath
+import com.chindec.trainer.domain.enumOrNull
+import com.chindec.trainer.ui.components.ChipRow
+import com.chindec.trainer.ui.components.EmptyNote
+import com.chindec.trainer.ui.components.HandBadge
+import com.chindec.trainer.ui.components.Panel
+import com.chindec.trainer.ui.components.Pill
+import com.chindec.trainer.ui.components.ScreenScaffold
+import com.chindec.trainer.ui.components.SectionHeader
+import com.chindec.trainer.ui.components.SegmentedToggle
+import com.chindec.trainer.ui.components.StrengthPanel
+import com.chindec.trainer.ui.components.TrendChart
+import com.chindec.trainer.ui.components.TrendPoint
+import com.chindec.trainer.ui.components.TrendSeries
+import com.chindec.trainer.ui.components.fmt
+import com.chindec.trainer.ui.components.fmtDateTime
+import com.chindec.trainer.ui.components.gripName
+import com.chindec.trainer.ui.components.gripNameFor
+import com.chindec.trainer.ui.components.handRes
+import com.chindec.trainer.ui.components.painRes
+import com.chindec.trainer.ui.components.routineTitle
+import com.chindec.trainer.ui.components.setTypeRes
+import com.chindec.trainer.ui.theme.AppTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class TrendMetric { PEAK, AVG }
+enum class TrendUnit { KG, PCT_BW }
+
+class ProgressActions(
+    val onDeleteSession: (Long) -> Unit = {},
+    val onShareCsv: () -> Unit = {},
+    val onSaveCsv: () -> Unit = {},
+)
+
+@Composable
+fun ProgressScreen(container: AppContainer) {
+    val vm: ProgressViewModel = viewModel { ProgressViewModel(container) }
+    val sessions by vm.sessions.collectAsStateWithLifecycle()
+    val pulls by vm.pulls.collectAsStateWithLifecycle()
+    val grips by container.grips.collectAsStateWithLifecycle()
+    val baselines by container.baselines.collectAsStateWithLifecycle()
+    val profile by container.activeProfile.collectAsStateWithLifecycle()
+    val routines by remember { container.repo.observeRoutines() }.collectAsStateWithLifecycle(emptyList())
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val ok = runCatching {
+                    val csv = vm.exportCsv()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                    }
+                }.isSuccess
+                Toast.makeText(context, if (ok) R.string.export_saved else R.string.export_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val rows = remember(grips, baselines, profile) { StrengthSummary.rows(grips, baselines, profile?.bodyWeightKg ?: 0.0) }
+    ProgressContent(
+        rows = rows,
+        grips = grips,
+        sessions = sessions,
+        pulls = pulls,
+        routines = routines,
+        actions = ProgressActions(
+            onDeleteSession = vm::deleteSession,
+            onShareCsv = { scope.launch { shareCsv(context, vm.exportCsv()) } },
+            onSaveCsv = { saveLauncher.launch(exportFileName()) },
+        ),
+    )
+}
+
+private fun exportFileName(): String =
+    "chindec_" + SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date()) + ".csv"
+
+private suspend fun shareCsv(context: Context, csv: String) {
+    val file = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        File(dir, exportFileName()).apply { writeText(csv, Charsets.UTF_8) }
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.export_subject))
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    try {
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.action_share_csv)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+fun ProgressContent(
+    rows: List<StrengthRow>,
+    grips: List<GripEntity>,
+    sessions: List<SessionEntity>,
+    pulls: List<PullEntity>,
+    routines: List<RoutineEntity>,
+    actions: ProgressActions,
+    nowMs: Long = System.currentTimeMillis(),
+) {
+    var menu by remember { mutableStateOf(false) }
+    var gripId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var metric by rememberSaveable { mutableStateOf(TrendMetric.PEAK) }
+    var unit by rememberSaveable { mutableStateOf(TrendUnit.KG) }
+    val selectedGrip = grips.firstOrNull { it.id == gripId } ?: grips.firstOrNull()
+    val bySession = remember(pulls) { pulls.groupBy { it.sessionId } }
+    ScreenScaffold(
+        title = stringResource(R.string.tab_progress),
+        actions = {
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.export_csv)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_share_csv)) }, onClick = { menu = false; actions.onShareCsv() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.action_save_csv)) }, onClick = { menu = false; actions.onSaveCsv() })
+                }
+            }
+        },
+    ) { pad ->
+        LazyColumn(
+            Modifier.padding(pad).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { StrengthPanel(rows = rows, nowMs = nowMs) }
+            item {
+                Panel(title = stringResource(R.string.max_trend)) {
+                    ChipRow(options = grips, selected = selectedGrip, onSelect = { gripId = it.id }) { gripName(it) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SegmentedToggle(listOf(TrendMetric.PEAK, TrendMetric.AVG), metric, { metric = it }, Modifier.weight(1f)) {
+                            stringResource(if (it == TrendMetric.PEAK) R.string.peak else R.string.avg_sustained)
+                        }
+                        SegmentedToggle(listOf(TrendUnit.KG, TrendUnit.PCT_BW), unit, { unit = it }, Modifier.weight(1f)) {
+                            stringResource(if (it == TrendUnit.KG) R.string.unit_kg else R.string.unit_pct_bw)
+                        }
+                    }
+                    val series = if (selectedGrip == null) emptyList() else trendSeries(selectedGrip.id, sessions, pulls, metric, unit)
+                    if (series.all { it.points.isEmpty() }) {
+                        EmptyNote(stringResource(R.string.trend_empty))
+                    } else {
+                        TrendChart(series, Modifier.fillMaxWidth().height(190.dp), decimals = 0)
+                        Legend()
+                    }
+                }
+            }
+            item {
+                Panel(title = stringResource(R.string.asymmetry_trend)) {
+                    val pts = if (selectedGrip == null) emptyList() else asymmetryPoints(selectedGrip.id, pulls)
+                    if (pts.isEmpty()) {
+                        EmptyNote(stringResource(R.string.asym_trend_empty))
+                    } else {
+                        TrendChart(
+                            listOf(TrendSeries(AppTheme.colors.warn, pts)),
+                            Modifier.fillMaxWidth().height(150.dp),
+                            reference = StrengthMath.ASYMMETRY_THRESHOLD_PCT,
+                            minScale = 15.0,
+                        )
+                        Text(stringResource(R.string.asym_trend_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            item { SectionHeader(stringResource(R.string.sessions)) }
+            if (sessions.isEmpty()) item { EmptyNote(stringResource(R.string.sessions_empty)) }
+            items(sessions, key = { it.id }) { s ->
+                SessionCard(s, bySession[s.id].orEmpty(), grips, routines, actions)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Legend() {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Hand.entries.forEach { h ->
+            HandBadge(h, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(handRes(h)), style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.width(16.dp))
+        }
+    }
+}
+
+/** Per test session: best value per hand for one grip. */
+@Composable
+private fun trendSeries(gripId: Long, sessions: List<SessionEntity>, pulls: List<PullEntity>, metric: TrendMetric, unit: TrendUnit): List<TrendSeries> {
+    val bw = sessions.associate { it.id to it.bodyWeightKg }
+    val tests = pulls.filter { it.gripId == gripId && it.setType == SetType.TEST.name }.groupBy { it.sessionId }
+    return Hand.entries.map { h ->
+        val points = tests.mapNotNull { (sid, list) ->
+            val hp = list.filter { it.hand == h.code }
+            if (hp.isEmpty()) return@mapNotNull null
+            val kg = if (metric == TrendMetric.PEAK) hp.maxOf { it.peakKg } else hp.maxOf { it.avgKg }
+            val v = if (unit == TrendUnit.KG) kg else StrengthMath.pctBodyWeight(kg, bw[sid] ?: 0.0) ?: return@mapNotNull null
+            TrendPoint(hp.maxOf { it.timestamp }, v)
+        }
+        TrendSeries(AppTheme.colors.hand(h), points)
+    }
+}
+
+private fun asymmetryPoints(gripId: Long, pulls: List<PullEntity>): List<TrendPoint> =
+    pulls.filter { it.gripId == gripId && it.setType == SetType.TEST.name }.groupBy { it.sessionId }.mapNotNull { (_, list) ->
+        val l = list.filter { it.hand == Hand.LEFT.code }.maxOfOrNull { it.peakKg } ?: return@mapNotNull null
+        val r = list.filter { it.hand == Hand.RIGHT.code }.maxOfOrNull { it.peakKg } ?: return@mapNotNull null
+        StrengthMath.asymmetryPct(l, r)?.let { TrendPoint(list.maxOf { it.timestamp }, it) }
+    }
+
+@Composable
+private fun SessionCard(s: SessionEntity, pulls: List<PullEntity>, grips: List<GripEntity>, routines: List<RoutineEntity>, actions: ProgressActions) {
+    var expanded by rememberSaveable(s.id) { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val routine = routines.firstOrNull { it.id == s.routineId }
+    val title = when {
+        routine != null -> routineTitle(routine)
+        s.routineName != null -> s.routineName
+        s.type == SessionType.TEST.name -> stringResource(R.string.session_test)
+        else -> stringResource(R.string.session_training)
+    }
+    Panel(onClick = { expanded = !expanded }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    fmtDateTime(s.startedAt) + " · " + stringResource(R.string.pulls_count, pulls.size),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            val pain = enumOrNull<PainStatus>(s.painStatus)
+            if (pain != null) {
+                Pill(
+                    stringResource(painRes(pain)),
+                    when (pain) {
+                        PainStatus.GREEN -> AppTheme.colors.good
+                        PainStatus.AMBER -> AppTheme.colors.warn
+                        PainStatus.RED -> AppTheme.colors.bad
+                    },
+                )
+            }
+        }
+        pulls.groupBy { it.gripId }.forEach { (gid, list) ->
+            val l = list.filter { it.hand == Hand.LEFT.code }.maxOfOrNull { it.peakKg }
+            val r = list.filter { it.hand == Hand.RIGHT.code }.maxOfOrNull { it.peakKg }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(gripNameFor(gid, list.first().gripName, grips), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.best_lr, fmt(l, 1), fmt(r, 1)), style = MaterialTheme.typography.bodySmall)
+                if (l != null && r != null) {
+                    StrengthMath.asymmetry(l, r)?.let { a ->
+                        Spacer(Modifier.width(6.dp))
+                        Pill(stringResource(R.string.asym_pill, fmt(a.pct, 0)), if (a.flagged) AppTheme.colors.warn else AppTheme.colors.good)
+                    }
+                }
+            }
+        }
+        if (expanded) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            pulls.forEach { p ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    HandBadge(Hand.fromCode(p.hand), size = 20.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(gripNameFor(p.gripId, p.gripName, grips), style = MaterialTheme.typography.bodySmall)
+                        val type = enumOrNull<SetType>(p.setType)
+                        Text(
+                            (type?.let { stringResource(setTypeRes(it)) } ?: p.setType) + " " + p.setIndex +
+                                (p.targetKg?.let { " · " + stringResource(R.string.target_short, fmt(it, 1)) } ?: ""),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(stringResource(R.string.peak_avg_value, fmt(p.peakKg, 1), fmt(p.avgKg, 1)), style = MaterialTheme.typography.bodySmall)
+                    p.timeInZonePct?.let {
+                        Spacer(Modifier.width(6.dp))
+                        Pill(stringResource(R.string.in_zone_value, fmt(it, 0)), MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (s.notes.isNotBlank()) Text(s.notes, style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.action_delete_session), color = AppTheme.colors.bad) }
+        }
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(stringResource(R.string.delete_session_title)) },
+            text = { Text(stringResource(R.string.delete_session_text)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = false; actions.onDeleteSession(s.id) }) { Text(stringResource(R.string.action_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+}

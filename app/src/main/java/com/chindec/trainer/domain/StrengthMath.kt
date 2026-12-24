@@ -8,17 +8,9 @@ data class AsymmetryResult(
     /** |L − R| relative to the stronger hand, in %. */
     val pct: Double,
     val weaker: Hand?,
+    /** True when [pct] is above [StrengthMath.ASYMMETRY_THRESHOLD_PCT]. */
     val flagged: Boolean,
-) {
-    val recommendation: String
-        get() = if (flagged && weaker != null) {
-            "Asymmetry ${"%.0f".format(java.util.Locale.US, pct)}% > ${StrengthMath.ASYMMETRY_THRESHOLD_PCT.toInt()}%: " +
-                "start every set with your ${weaker.label.lowercase()} hand and match reps/load on the other side " +
-                "(optionally add 1 gentle extra set on the ${weaker.label.lowercase()} hand)."
-        } else {
-            "Balanced (≤ ${StrengthMath.ASYMMETRY_THRESHOLD_PCT.toInt()}% difference)."
-        }
-}
+)
 
 object StrengthMath {
     const val ASYMMETRY_THRESHOLD_PCT = 10.0

@@ -78,7 +78,12 @@ class ForceDecoderTest {
         val big = hex("00 00 00 00 00 00 00 00 00 00 FF 00") // 652.80 kg > 330 kg limit
         val r = ForceDecoder.decode(big, 0x0100, DecoderConfig())
         assertTrue(r is DecodeResult.Rejected)
-        assertTrue((r as DecodeResult.Rejected).reason.startsWith("Out of range"))
+        assertEquals(RejectReason.OUT_OF_RANGE, (r as DecodeResult.Rejected).reason)
+        assertEquals(652.8, r.valueKg!!, 1e-9)
+        assertEquals(
+            RejectReason.PAYLOAD_TOO_SHORT,
+            (ForceDecoder.decode(hex("01 02 03"), 0x0100, DecoderConfig()) as DecodeResult.Rejected).reason,
+        )
         assertTrue(ForceDecoder.decode(hex("01 02 03"), 0x0100, DecoderConfig()) is DecodeResult.Rejected)
         assertNull(ForceDecoder.readRaw(hex("01"), 0, 2, Endianness.BIG, false))
     }

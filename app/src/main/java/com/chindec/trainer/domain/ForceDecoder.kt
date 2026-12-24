@@ -34,9 +34,12 @@ data class DecoderConfig(
     }
 }
 
+enum class RejectReason { PAYLOAD_TOO_SHORT, SENTINEL, ZERO_DIVISOR, OUT_OF_RANGE, NO_MANUFACTURER_DATA, SPIKE }
+
 sealed interface DecodeResult {
     data class Ok(val raw: Long, val grossKg: Double, val netKg: Double) : DecodeResult
-    data class Rejected(val reason: String) : DecodeResult
+    /** [valueKg] is the offending value for OUT_OF_RANGE / SPIKE. */
+    data class Rejected(val reason: RejectReason, val valueKg: Double? = null) : DecodeResult
 }
 
 object ForceDecoder {
@@ -74,18 +77,16 @@ object ForceDecoder {
     fun decode(payload: ByteArray, companyId: Int, config: DecoderConfig): DecodeResult {
         val source = if (config.offsetIncludesCompanyId) withCompanyIdHeader(companyId, payload) else payload
         val raw = readRaw(source, config.byteOffset, config.byteLength, config.endianness, config.signed)
-            ?: return DecodeResult.Rejected(
-                "Payload too short (${source.size} B) for offset ${config.byteOffset} + ${config.byteLength}",
-            )
+            ?: return DecodeResult.Rejected(RejectReason.PAYLOAD_TOO_SHORT)
         if (config.rejectSentinels &&
             isSentinel(source, config.byteOffset, config.byteLength, config.endianness, config.signed)
         ) {
-            return DecodeResult.Rejected("Sentinel/initialization value")
+            return DecodeResult.Rejected(RejectReason.SENTINEL)
         }
-        if (config.divisor == 0.0) return DecodeResult.Rejected("Divisor is 0")
+        if (config.divisor == 0.0) return DecodeResult.Rejected(RejectReason.ZERO_DIVISOR)
         val gross = raw / config.divisor
         if (gross > config.maxKg || gross < config.minKg) {
-            return DecodeResult.Rejected("Out of range (${"%.2f".format(java.util.Locale.US, gross)} kg)")
+            return DecodeResult.Rejected(RejectReason.OUT_OF_RANGE, gross)
         }
         return DecodeResult.Ok(raw, gross, gross - config.tareKg)
     }

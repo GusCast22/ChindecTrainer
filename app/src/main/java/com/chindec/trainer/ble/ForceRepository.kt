@@ -6,6 +6,7 @@ import com.chindec.trainer.domain.DecodeResult
 import com.chindec.trainer.domain.DecoderConfig
 import com.chindec.trainer.domain.ForceDecoder
 import com.chindec.trainer.domain.ForceSample
+import com.chindec.trainer.domain.RejectReason
 import com.chindec.trainer.domain.SpikeFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -19,25 +20,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class LinkStatus(val label: String) {
-    NO_BLUETOOTH("No Bluetooth"),
-    PERMISSION_MISSING("Permission missing"),
-    BLUETOOTH_OFF("Bluetooth off"),
-    IDLE("Paused"),
-    SCANNING("Scanning"),
-    RECEIVING("Receiving"),
-    STALE("Stale – no packets"),
-    ERROR("Scan error"),
-}
+enum class LinkStatus { NO_BLUETOOTH, PERMISSION_MISSING, BLUETOOTH_OFF, IDLE, SCANNING, RECEIVING, STALE, ERROR }
 
+/** Structured link state (no UI text): the UI composes localized messages from it. */
 data class LinkState(
     val status: LinkStatus,
-    val message: String? = null,
     val deviceName: String? = null,
     val address: String? = null,
     val rssi: Int? = null,
     val sampleRateHz: Double = 0.0,
     val locationOff: Boolean = false,
+    val missing: Set<PermissionKind> = emptySet(),
+    val scanError: ScanError? = null,
+    val scanErrorCode: Int? = null,
+    /** What we are looking for: the selected address or the device-name filter. */
+    val target: String = "",
+    val targetIsAddress: Boolean = false,
+    /** Set while packets arrive but cannot be decoded. */
+    val reject: RejectReason? = null,
+    val rejectValueKg: Double? = null,
+    val secondsSincePacket: Long? = null,
 )
 
 /** The latest packet from the active device, with the entry used and the decode outcome. */
@@ -80,7 +82,8 @@ class ForceRepository(
     @Volatile private var lockedAddress: String? = null
     @Volatile private var lastSelected: String? = null
     @Volatile private var lastMatchedAt = 0L
-    @Volatile private var lastRejectReason: String? = null
+    @Volatile private var lastRejectReason: RejectReason? = null
+    @Volatile private var lastRejectValue: Double? = null
     @Volatile private var lastDevice: RawPacket? = null
 
     init {
@@ -137,18 +140,22 @@ class ForceRepository(
         val entry = cfg.companyIdFilter?.let { id -> p.manufacturer.firstOrNull { it.companyId == id } }
             ?: p.manufacturer.firstOrNull()
         val decode = if (entry == null) {
-            DecodeResult.Rejected("No manufacturer data in packet")
+            DecodeResult.Rejected(RejectReason.NO_MANUFACTURER_DATA)
         } else {
             ForceDecoder.decode(entry.data, entry.companyId, cfg)
         }
         _lastPacket.value = LivePacket(p, entry, decode)
 
         when (decode) {
-            is DecodeResult.Rejected -> lastRejectReason = decode.reason
+            is DecodeResult.Rejected -> {
+                lastRejectReason = decode.reason
+                lastRejectValue = decode.valueKg
+            }
             is DecodeResult.Ok -> {
                 spikeFilter.thresholdKg = cfg.spikeThresholdKg
                 if (!spikeFilter.accept(decode.grossKg)) {
-                    lastRejectReason = "Spike rejected (${"%.1f".format(java.util.Locale.US, decode.grossKg)} kg)"
+                    lastRejectReason = RejectReason.SPIKE
+                    lastRejectValue = decode.grossKg
                     return
                 }
                 lastRejectReason = null
@@ -177,8 +184,9 @@ class ForceRepository(
         }
         val sc = scanner.state.value
         val s = settings.settings.value
-        val target = s.selectedDeviceAddress ?: "\"${s.decoder.deviceNameFilter}\""
-        var message = sc.message
+        val target = s.selectedDeviceAddress ?: s.decoder.deviceNameFilter
+        var reject: RejectReason? = null
+        var staleSec: Long? = null
         val status = when (sc.status) {
             ScannerStatus.NO_BLUETOOTH -> LinkStatus.NO_BLUETOOTH
             ScannerStatus.PERMISSION_MISSING -> LinkStatus.PERMISSION_MISSING
@@ -188,17 +196,13 @@ class ForceRepository(
             ScannerStatus.SCANNING -> {
                 val since = now - lastMatchedAt
                 when {
-                    lastMatchedAt == 0L -> {
-                        message = "Looking for $target… switch the scale on (no pairing needed)." +
-                            if (sc.locationOff) " Location services are OFF: many phones need them for BLE scans." else ""
-                        LinkStatus.SCANNING
-                    }
+                    lastMatchedAt == 0L -> LinkStatus.SCANNING
                     since <= STALE_MS -> {
-                        message = lastRejectReason?.let { "Packets arriving but rejected: $it" }
+                        reject = lastRejectReason
                         LinkStatus.RECEIVING
                     }
                     else -> {
-                        message = "No packets for ${since / 1000} s. Is the scale on and within range?"
+                        staleSec = since / 1000
                         LinkStatus.STALE
                     }
                 }
@@ -208,7 +212,22 @@ class ForceRepository(
             _liveKg.value = null
         }
         val dev = lastDevice
-        _link.value = LinkState(status, message, dev?.name, dev?.address, dev?.rssi, rate, sc.locationOff)
+        _link.value = LinkState(
+            status = status,
+            deviceName = dev?.name,
+            address = dev?.address,
+            rssi = dev?.rssi,
+            sampleRateHz = rate,
+            locationOff = sc.locationOff,
+            missing = sc.missing,
+            scanError = sc.error,
+            scanErrorCode = sc.errorCode,
+            target = target,
+            targetIsAddress = s.selectedDeviceAddress != null,
+            reject = reject,
+            rejectValueKg = if (reject != null) lastRejectValue else null,
+            secondsSincePacket = staleSec,
+        )
     }
 
     companion object {

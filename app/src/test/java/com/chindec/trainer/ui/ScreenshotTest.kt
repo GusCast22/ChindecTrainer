@@ -1,0 +1,163 @@
+package com.chindec.trainer.ui
+
+import android.app.Application
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.chindec.trainer.data.AppSettings
+import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.ui.live.LiveActions
+import com.chindec.trainer.ui.live.LiveContent
+import com.chindec.trainer.ui.progress.ProgressActions
+import com.chindec.trainer.ui.progress.ProgressContent
+import com.chindec.trainer.ui.settings.InspectorActions
+import com.chindec.trainer.ui.settings.InspectorContent
+import com.chindec.trainer.ui.theme.ChindecTheme
+import com.chindec.trainer.ui.train.RunnerActions
+import com.chindec.trainer.ui.train.RunnerContent
+import com.chindec.trainer.ui.train.TrainActions
+import com.chindec.trainer.ui.train.TrainContent
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Renders the main screens with sample data (English + Spanish, dark + light) into
+ * app/build/outputs/roborazzi/ — uploaded by CI as the "screenshots" artifact.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = ScreenshotTest.PHONE, application = Application::class)
+class ScreenshotTest {
+    companion object {
+        const val PHONE = "w412dp-h915dp-xhdpi"
+        const val TALL = "w412dp-h1500dp-xhdpi"
+        const val PHONE_ES = "es-w412dp-h915dp-xhdpi"
+        const val TALL_ES = "es-w412dp-h1500dp-xhdpi"
+    }
+
+    @get:Rule val compose = createComposeRule()
+
+    private val ctx: Context get() = ApplicationProvider.getApplicationContext()
+
+    private fun shot(name: String, dark: Boolean = true, chrome: Chrome = Fixtures.chrome, content: @Composable () -> Unit) {
+        compose.setContent {
+            ChindecTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalChrome provides chrome) { content() }
+            }
+        }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Composable
+    private fun Train() {
+        TrainContent(Fixtures.alex.name, Fixtures.rows(), Fixtures.summaries(), Fixtures.link, TrainActions(), Fixtures.NOW)
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun train_dark() = shot("01_train") { Train() }
+
+    @Test
+    fun train_light() = shot("02_train_light", dark = false) { Train() }
+
+    @Test
+    fun train_new_user() = shot("03_train_new_user", chrome = Chrome(Fixtures.searching, listOf(Fixtures.alex, Fixtures.sam), Fixtures.sam)) {
+        TrainContent(
+            Fixtures.sam.name, Fixtures.rows(BaselineSet()), Fixtures.summaries(BaselineSet()), Fixtures.searching,
+            TrainActions(), Fixtures.NOW,
+        )
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun runner_setup() {
+        val state = Fixtures.runnerSetup(ctx)
+        shot("04_runner_setup") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test
+    fun runner_hold() {
+        val (state, live) = Fixtures.runnerHold(ctx)
+        shot("05_runner_hold") { RunnerContent(state, live, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test
+    fun runner_rest() {
+        val state = Fixtures.runnerRest(ctx)
+        shot("06_runner_rest") { RunnerContent(state, 0.3, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test
+    fun runner_max_test() {
+        val (state, live) = Fixtures.maxTestHold(ctx)
+        shot("07_runner_max_test") { RunnerContent(state, live, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun runner_summary() {
+        val state = Fixtures.maxTestDone(ctx)
+        shot("08_runner_summary") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun live() {
+        val (state, trace) = Fixtures.live()
+        shot("09_live") {
+            LiveContent(state, 0.2, trace, Fixtures.grips, Fixtures.baselines, Fixtures.BW, Fixtures.link, LiveActions())
+        }
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun progress() = shot("10_progress") {
+        val h = Fixtures.history
+        ProgressContent(Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW)
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun inspector() = shot("11_inspector") {
+        InspectorContent(Fixtures.link, Fixtures.packet, Fixtures.devices, AppSettings(), {}, InspectorActions())
+    }
+
+    // ---------------------------------------------------------------- Spanish
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun train_es() = shot("21_train_es") { Train() }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun runner_hold_es() {
+        val (state, live) = Fixtures.runnerHold(ctx)
+        shot("22_runner_hold_es") { RunnerContent(state, live, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun runner_setup_es() {
+        val state = Fixtures.runnerSetup(ctx, com.chindec.trainer.data.SeedData.INTERMITTENT)
+        shot("23_runner_setup_es") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun live_es() {
+        val (state, trace) = Fixtures.live()
+        shot("24_live_es") {
+            LiveContent(state, 0.2, trace, Fixtures.grips, Fixtures.baselines, Fixtures.BW, Fixtures.link, LiveActions())
+        }
+    }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun progress_es() = shot("25_progress_es") {
+        val h = Fixtures.history
+        ProgressContent(Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW)
+    }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun runner_summary_es() {
+        val state = Fixtures.maxTestDone(ctx)
+        shot("26_runner_summary_es") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+}

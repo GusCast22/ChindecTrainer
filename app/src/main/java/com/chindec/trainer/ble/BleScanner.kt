@@ -56,7 +56,8 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
     private var scanning = false
     private var scanStartedAt = 0L
     private var lastErrorAt = 0L
-    private var lastError: String? = null
+    private var lastError: ScanError? = null
+    private var lastErrorCode: Int? = null
     private val recentStarts = java.util.ArrayDeque<Long>()
 
     private val callback = object : ScanCallback() {
@@ -72,9 +73,10 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
             synchronized(lock) {
                 scanning = false
                 lastErrorAt = SystemClock.elapsedRealtime()
-                lastError = describeError(errorCode)
+                lastError = errorKind(errorCode)
+                lastErrorCode = errorCode
             }
-            _state.value = ScannerState(ScannerStatus.ERROR, lastError)
+            _state.value = ScannerState(ScannerStatus.ERROR, error = errorKind(errorCode), errorCode = errorCode)
         }
     }
 
@@ -145,27 +147,27 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
             newState = when {
                 a == null -> {
                     scanning = false
-                    ScannerState(ScannerStatus.NO_BLUETOOTH, "This phone has no Bluetooth LE adapter")
+                    ScannerState(ScannerStatus.NO_BLUETOOTH)
                 }
                 !BlePermissions.hasRequired(context) -> {
                     scanning = false
-                    ScannerState(ScannerStatus.PERMISSION_MISSING, BlePermissions.describeMissing(context))
+                    ScannerState(ScannerStatus.PERMISSION_MISSING, missing = BlePermissions.missingKinds(context))
                 }
                 !a.isEnabled -> {
                     scanning = false
-                    ScannerState(ScannerStatus.BLUETOOTH_OFF, "Turn Bluetooth on to receive force readings")
+                    ScannerState(ScannerStatus.BLUETOOTH_OFF)
                 }
                 !wantScan -> {
                     stopInternal(a)
-                    ScannerState(ScannerStatus.IDLE, "Scanning paused while the app is in the background")
+                    ScannerState(ScannerStatus.IDLE)
                 }
                 else -> {
                     if (scanning && now - scanStartedAt > RESTART_AFTER_MS) stopInternal(a)
                     if (!scanning) tryStart(a, now)
                     if (scanning) {
-                        ScannerState(ScannerStatus.SCANNING, null, locationOff = !isLocationOn())
+                        ScannerState(ScannerStatus.SCANNING, locationOff = !isLocationOn())
                     } else {
-                        ScannerState(ScannerStatus.ERROR, lastError ?: "Waiting to restart the scan…")
+                        ScannerState(ScannerStatus.ERROR, error = lastError ?: ScanError.RESTARTING, errorCode = lastErrorCode)
                     }
                 }
             }
@@ -192,12 +194,15 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
             scanStartedAt = now
             recentStarts.addLast(now)
             lastError = null
+            lastErrorCode = null
             lastErrorAt = 0L
         } catch (e: SecurityException) {
-            lastError = "Bluetooth permission denied"
+            lastError = ScanError.PERMISSION_DENIED
+            lastErrorCode = null
             lastErrorAt = now
         } catch (e: IllegalStateException) {
-            lastError = "Bluetooth is not ready"
+            lastError = ScanError.NOT_READY
+            lastErrorCode = null
             lastErrorAt = now
         }
     }
@@ -224,15 +229,14 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
         _devices.value = seen.values.sortedByDescending { it.rssi }
     }
 
-    private fun describeError(code: Int): String = when (code) {
-        ScanCallback.SCAN_FAILED_ALREADY_STARTED -> "Scan already started"
-        ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED ->
-            "Bluetooth stack refused the scan (try toggling Bluetooth off/on)"
-        ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED -> "BLE scanning not supported on this phone"
-        ScanCallback.SCAN_FAILED_INTERNAL_ERROR -> "Internal Bluetooth error"
-        5 -> "Out of hardware resources"
-        6 -> "Scanning too frequently, retrying shortly"
-        else -> "Scan failed (code $code)"
+    private fun errorKind(code: Int): ScanError = when (code) {
+        ScanCallback.SCAN_FAILED_ALREADY_STARTED -> ScanError.ALREADY_STARTED
+        ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> ScanError.REGISTRATION_FAILED
+        ScanCallback.SCAN_FAILED_FEATURE_UNSUPPORTED -> ScanError.UNSUPPORTED
+        ScanCallback.SCAN_FAILED_INTERNAL_ERROR -> ScanError.INTERNAL
+        5 -> ScanError.OUT_OF_RESOURCES
+        6 -> ScanError.TOO_FREQUENT
+        else -> ScanError.OTHER
     }
 
     companion object {

@@ -28,11 +28,25 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Cache Robolectric Android jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-4.14.1-sdk34
 
+      # The APK is built (and uploaded) first so it is available even if a test fails.
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Run unit tests (incl. Robolectric migration + screenshot tests)
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Upload test reports
         if: always()
@@ -42,9 +56,10 @@ jobs:
           path: app/build/reports/tests/
           if-no-files-found: ignore
 
-      - name: Upload debug APK
+      - name: Upload screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          name: screenshots
+          path: app/build/outputs/roborazzi/
+          if-no-files-found: ignore

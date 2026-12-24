@@ -28,7 +28,9 @@ data class AppSettings(
     val selectedDeviceAddress: String? = null,
     val soundEnabled: Boolean = true,
     val hapticsEnabled: Boolean = true,
-    val countdownSec: Int = 3,
+    /** Spoken cues (text-to-speech): next hand, grip and target. */
+    val voiceEnabled: Boolean = true,
+    val countdownSec: Int = 5,
     val extraWeakSet: Boolean = true,
 )
 
@@ -67,6 +69,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val device = stringPreferencesKey("device_address")
         val sound = booleanPreferencesKey("sound")
         val haptics = booleanPreferencesKey("haptics")
+        val voice = booleanPreferencesKey("voice")
         val countdown = intPreferencesKey("countdown")
         val extraWeak = booleanPreferencesKey("extra_weak_set")
     }
@@ -101,6 +104,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             selectedDeviceAddress = p[K.device]?.takeIf { it.isNotBlank() },
             soundEnabled = p[K.sound] ?: s.soundEnabled,
             hapticsEnabled = p[K.haptics] ?: s.hapticsEnabled,
+            voiceEnabled = p[K.voice] ?: s.voiceEnabled,
             countdownSec = p[K.countdown] ?: s.countdownSec,
             extraWeakSet = p[K.extraWeak] ?: s.extraWeakSet,
         )
@@ -129,6 +133,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[K.device] = s.selectedDeviceAddress ?: ""
         p[K.sound] = s.soundEnabled
         p[K.haptics] = s.hapticsEnabled
+        p[K.voice] = s.voiceEnabled
         p[K.countdown] = s.countdownSec
         p[K.extraWeak] = s.extraWeakSet
     }

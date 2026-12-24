@@ -1,5 +1,6 @@
 package com.chindec.trainer.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -24,6 +25,8 @@ data class GripEntity(
     val isPreset: Boolean = false,
     val sortOrder: Int = 100,
     val archived: Boolean = false,
+    /** Stable key of built-in grips ("half_crimp", …); null for user grips. */
+    val presetKey: String? = null,
 )
 
 @Entity(tableName = "routines")
@@ -33,6 +36,8 @@ data class RoutineEntity(
     val description: String = "",
     val isPreset: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
+    /** Stable key of built-in routines (see SeedData.presets); null for user routines. */
+    val presetKey: String? = null,
 )
 
 @Entity(
@@ -66,6 +71,10 @@ data class RoutineStepEntity(
     val switchSec: Int = 20,
     /** [com.chindec.trainer.domain.HandSequence] name. */
     val handSequence: String = "WEAKER_FIRST",
+    /** Repetitions per hand-set (intermittent protocols, e.g. 10 s on / 6 s off). */
+    @ColumnInfo(defaultValue = "1") val repsPerSet: Int = 1,
+    /** "Off" time between repetitions inside a set. */
+    @ColumnInfo(defaultValue = "3") val repRestSec: Int = 3,
 )
 
 @Entity(tableName = "sessions", indices = [Index("profileId")])

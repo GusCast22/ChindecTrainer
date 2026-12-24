@@ -24,8 +24,15 @@ data class SeenDevice(
 
 enum class ScannerStatus { NO_BLUETOOTH, PERMISSION_MISSING, BLUETOOTH_OFF, IDLE, SCANNING, ERROR }
 
+enum class PermissionKind { NEARBY_DEVICES, LOCATION }
+
+enum class ScanError { ALREADY_STARTED, REGISTRATION_FAILED, UNSUPPORTED, INTERNAL, OUT_OF_RESOURCES, TOO_FREQUENT, PERMISSION_DENIED, NOT_READY, RESTARTING, OTHER }
+
+/** Structured scanner state: the UI turns it into (localized) text. */
 data class ScannerState(
     val status: ScannerStatus,
-    val message: String? = null,
+    val missing: Set<PermissionKind> = emptySet(),
+    val error: ScanError? = null,
+    val errorCode: Int? = null,
     val locationOff: Boolean = false,
 )
