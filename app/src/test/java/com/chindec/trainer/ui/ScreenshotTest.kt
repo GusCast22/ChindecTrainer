@@ -2,19 +2,28 @@ package com.chindec.trainer.ui
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.chindec.trainer.R
 import com.chindec.trainer.data.AppSettings
 import com.chindec.trainer.data.SeedData
 import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.ui.components.ScreenScaffold
 import com.chindec.trainer.ui.live.LiveActions
 import com.chindec.trainer.ui.live.LiveContent
 import com.chindec.trainer.ui.progress.ProgressActions
 import com.chindec.trainer.ui.progress.ProgressContent
+import com.chindec.trainer.ui.settings.BackupPanelContent
 import com.chindec.trainer.ui.settings.InspectorActions
 import com.chindec.trainer.ui.settings.InspectorContent
 import com.chindec.trainer.ui.theme.ChindecTheme
@@ -143,6 +152,19 @@ class ScreenshotTest {
         InspectorContent(Fixtures.link, Fixtures.packet, Fixtures.devices, AppSettings(), {}, InspectorActions())
     }
 
+    @Composable
+    private fun Backup() {
+        ScreenScaffold(title = stringResource(R.string.tab_settings)) { pad ->
+            Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BackupPanelContent(lastBackupAt = Fixtures.NOW - 3 * 86_400_000L, busy = false, onRestore = {}, onBackup = {})
+                BackupPanelContent(lastBackupAt = 0L, busy = true, onRestore = {}, onBackup = {})
+            }
+        }
+    }
+
+    @Test
+    fun backup() = shot("15_backup") { Backup() }
+
     // ---------------------------------------------------------------- Spanish
 
     @Test @Config(qualifiers = TALL_ES)
@@ -179,4 +201,7 @@ class ScreenshotTest {
         val state = Fixtures.maxTestDone(ctx)
         shot("26_runner_summary_es") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
     }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun backup_es() = shot("27_backup_es", dark = false) { Backup() }
 }

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -17,6 +18,7 @@ import com.chindec.trainer.domain.Endianness
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -32,6 +34,8 @@ data class AppSettings(
     val voiceEnabled: Boolean = true,
     val countdownSec: Int = 5,
     val extraWeakSet: Boolean = true,
+    /** When the last backup was saved (0 = never). */
+    val lastBackupAt: Long = 0L,
 )
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -45,6 +49,26 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         store.edit { prefs -> write(prefs, transform(read(prefs))) }
+    }
+
+    /** Every stored setting by key name, for a backup. */
+    suspend fun exportRaw(): Map<String, Any> = store.data.first().asMap().mapKeys { it.key.name }
+
+    /** Replaces all settings with values from [exportRaw] (a restored backup). */
+    suspend fun importRaw(values: Map<String, Any>) {
+        store.edit { p ->
+            p.clear()
+            for ((name, value) in values) {
+                when (value) {
+                    is Boolean -> p[booleanPreferencesKey(name)] = value
+                    is Int -> p[intPreferencesKey(name)] = value
+                    is Long -> p[longPreferencesKey(name)] = value
+                    is Double -> p[doublePreferencesKey(name)] = value
+                    is Float -> p[floatPreferencesKey(name)] = value
+                    is String -> p[stringPreferencesKey(name)] = value
+                }
+            }
+        }
     }
 
     private object K {
@@ -72,6 +96,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val voice = booleanPreferencesKey("voice")
         val countdown = intPreferencesKey("countdown")
         val extraWeak = booleanPreferencesKey("extra_weak_set")
+        val lastBackup = longPreferencesKey("last_backup")
     }
 
     private fun read(p: Preferences): AppSettings {
@@ -107,6 +132,7 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             voiceEnabled = p[K.voice] ?: s.voiceEnabled,
             countdownSec = p[K.countdown] ?: s.countdownSec,
             extraWeakSet = p[K.extraWeak] ?: s.extraWeakSet,
+            lastBackupAt = p[K.lastBackup] ?: s.lastBackupAt,
         )
     }
 
@@ -136,5 +162,6 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[K.voice] = s.voiceEnabled
         p[K.countdown] = s.countdownSec
         p[K.extraWeak] = s.extraWeakSet
+        p[K.lastBackup] = s.lastBackupAt
     }
 }

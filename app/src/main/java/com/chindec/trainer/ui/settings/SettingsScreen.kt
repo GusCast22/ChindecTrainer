@@ -196,6 +196,7 @@ fun SettingsScreen(container: AppContainer) {
                     LabeledSwitch(stringResource(R.string.vibration), settings.hapticsEnabled, { v -> update { it.copy(hapticsEnabled = v) } })
                 }
             }
+            item { BackupPanel(container, settings.lastBackupAt) }
             item {
                 Panel(title = stringResource(R.string.scale)) {
                     Text(linkTitle(link), style = MaterialTheme.typography.titleSmall)

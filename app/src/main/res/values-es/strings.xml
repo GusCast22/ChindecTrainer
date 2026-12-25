@@ -5,6 +5,7 @@
     <string name="about_evidence" formatted="false">Las rutinas incluidas adaptan estudios publicados de multipresa a tirones con una mano en regleta de 20 mm:\n• Devise et al. 2022, Front Sports Act Living 4:862782 (protocolos 100 / 80 / 60 %, 10 s on : 6 s off)\n• López-Rivera y González-Badillo 2019, J Hum Kinet 66:183–195 (suspensiones máximas vs intermitentes)\n• Gilmore et al. 2024, Sports Med Open 10:125 (Max Hangs y Abrahangs, con menos volumen en bidedos)\n• Schweizer 2001, J Biomech 34:217–223; Vigouroux et al. 2006, J Biomech 39:2583–2592 y 2008, Clin Biomech 23:562–570 (carga en poleas en arqueo y bidedos)\n• Schweizer 2003, J Hand Surg Br 28:187–189 (roturas de lumbricales en agujeros)</string>
     <string name="about_version">Versión %1$s</string>
     <string name="action_add">Añadir</string>
+    <string name="action_backup">Hacer copia</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_close">Cerrar</string>
     <string name="action_collapse">Plegar</string>
@@ -23,6 +24,7 @@
     <string name="action_new">Nueva</string>
     <string name="action_pause">Pausa</string>
     <string name="action_reset_peak">Reiniciar pico</string>
+    <string name="action_restore">Restaurar</string>
     <string name="action_resume">Reanudar</string>
     <string name="action_save">Guardar</string>
     <string name="action_save_csv">Guardar CSV en el móvil</string>
@@ -49,6 +51,12 @@
     <string name="avg">Media</string>
     <string name="avg_sustained">Media</string>
     <string name="back">Atrás</string>
+    <string name="backup_failed">No se pudo guardar la copia</string>
+    <string name="backup_hint">Guarda usuarios, máximos, historial, rutinas y ajustes en un solo archivo (por ejemplo en Google Drive o Descargas). Restáuralo tras reinstalar la app o en un móvil nuevo.</string>
+    <string name="backup_last">Última copia: %1$s</string>
+    <string name="backup_never">Aún no hay ninguna copia.</string>
+    <string name="backup_saved">Copia guardada</string>
+    <string name="backup_title">Copia de seguridad</string>
     <string name="beeps">Pitidos</string>
     <string name="best_lr">I %1$s · D %2$s kg</string>
     <string name="body_weight">Peso corporal</string>
@@ -275,6 +283,13 @@
     <string name="repeaters">Intermitente</string>
     <string name="reps_per_set">Reps por serie</string>
     <string name="rest_s">Descanso</string>
+    <string name="restore_done">Copia restaurada. Reiniciando…</string>
+    <string name="restore_failed">No se pudo restaurar la copia. Vuelve a intentarlo.</string>
+    <string name="restore_newer">Esta copia es de una versión más nueva de la app. Actualiza la app primero.</string>
+    <string name="restore_not_backup">Este archivo no es una copia de Chindec Trainer, o está dañado.</string>
+    <string name="restore_read_failed">No se pudo leer el archivo. Si está en la nube, revisa la conexión y vuelve a intentarlo.</string>
+    <string name="restore_text">Copia: %1$s · versión %2$s\nUsuarios: %3$s\nSesiones: %4$d · Tirones: %5$d · Rutinas propias: %6$d\n\nTodo lo que hay en este móvil (usuarios, máximos, historial, rutinas y ajustes) se sustituye por esta copia. Después la app se reinicia.</string>
+    <string name="restore_title">¿Restaurar esta copia?</string>
     <string name="result_line">%1$d tirones · pico %2$s · media %3$s kg</string>
     <string name="results">Resultados</string>
     <string name="retest_hint">El último test fue hace %1$d días: repítelo para mantener las cargas al día.</string>

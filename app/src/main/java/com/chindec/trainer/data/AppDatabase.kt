@@ -24,13 +24,19 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun gripDao(): GripDao
     abstract fun routineDao(): RoutineDao
     abstract fun sessionDao(): SessionDao
+    abstract fun backupDao(): BackupDao
 
     companion object {
         const val NAME = "chindec.db"
 
-        fun build(context: Context, name: String = NAME): AppDatabase =
+        fun build(
+            context: Context,
+            name: String = NAME,
+            journalMode: RoomDatabase.JournalMode = RoomDatabase.JournalMode.AUTOMATIC,
+        ): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .setJournalMode(journalMode)
                 .build()
 
         /**

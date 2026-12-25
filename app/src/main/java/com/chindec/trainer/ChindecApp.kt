@@ -5,6 +5,7 @@ import com.chindec.trainer.ble.BleScanner
 import com.chindec.trainer.ble.CuePlayer
 import com.chindec.trainer.ble.ForceRepository
 import com.chindec.trainer.data.AppDatabase
+import com.chindec.trainer.data.BackupManager
 import com.chindec.trainer.data.GripEntity
 import com.chindec.trainer.data.ProfileEntity
 import com.chindec.trainer.data.SettingsRepository
@@ -39,7 +40,9 @@ class ChindecApp : Application() {
 class AppContainer(val app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val settings = SettingsRepository(app, appScope)
-    val repo = TrainingRepository(AppDatabase.build(app))
+    val db = AppDatabase.build(app)
+    val repo = TrainingRepository(db)
+    val backup = BackupManager(app, db, settings, repo)
     val scanner = BleScanner(app, appScope)
     val force = ForceRepository(scanner, settings, appScope)
     val cues = CuePlayer(app, settings)

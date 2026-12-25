@@ -11,7 +11,13 @@ Force is read **passively from BLE advertising packets**, so there's no pairing 
 
 Every push to `main` runs GitHub Actions (**Actions → Android CI → latest run → Artifacts →
 `app-debug`**). Unzip it and install `app-debug.apk` on the phone (allow "Install unknown apps" for
-your browser or file manager). Updating from 1.x or 2.x keeps your profiles, maxes and history.
+your browser or file manager).
+
+**Installing 2.2 over an older build:** each build before 2.2 was signed with a throwaway key, so
+Android refuses to install a newer build over it ("App not installed"). Uninstall the old app once,
+then install 2.2. Older builds can't make backups: if you want a record of your history, export a
+CSV from Progress first. From 2.2 on, every build is signed with the same key
+(`app/signing/debug.p12`), so updates install over the old app and keep all your data.
 
 **Upgrading to 2.1:** the default grips changed (see [Grips](#grips)). *Open hand* is no longer a
 built-in grip: it is switched off, with its maxes and history kept (switch it back on in
@@ -20,6 +26,19 @@ built-in warm-up on its plan screen.
 
 The same run also uploads **`screenshots`**: every main screen rendered with sample data, in
 English and Spanish.
+
+## Backup and restore
+
+Settings → **Backup**:
+
+* **Back up** saves everything (users, maxes, history, custom grips and routines, settings) in one
+  `.chindec` file, wherever you choose: Google Drive, Downloads…
+* **Restore** opens a backup and shows what it holds (date, users, sessions). After you confirm, it
+  replaces everything on the phone with the backup, and the app restarts.
+
+A backup from an older version restores into a newer one (it is upgraded like an installed
+database). A backup from a newer version asks you to update the app first. Back up before
+changing phones or uninstalling.
 
 ## How it works
 
@@ -177,14 +196,18 @@ app/src/main/java/com/chindec/trainer/
   domain/     ForceDecoder, AdParser, ForceAnalysis, PullDetector, StrengthMath, Baselines,
               RoutinePlanner, Protocols, CsvExporter (pure Kotlin, unit-tested)
   data/       Room entities/DAOs/AppDatabase (+ v1→v2→v3 migrations), SeedData (presets), TrainingRepository,
-              SettingsRepository (DataStore)
-  ui/         Compose: train (home, runner, editor), live, progress, settings (+ inspector), theme
+              SettingsRepository (DataStore), Backup (backup file = database copy + settings)
+  ui/         Compose: train (home, runner, editor), live, progress, settings (+ inspector, backup), theme
 app/src/main/res/values(-es)/strings.xml   English / Spanish
 app/src/test/  JUnit: decoding, analysis, pull detection, baselines, planner, warm-up, presets, CSV;
-               Robolectric: database migrations, every routine run end to end (EN + ES),
+               Robolectric: database migrations, backup/restore, every routine run end to end (EN + ES),
                string resources; Roborazzi: screenshots
-.github/workflows/android-build.yml   JDK 17, assembleDebug, unit + screenshot tests, artifacts
+app/signing/debug.p12   the debug signing key (password "android") shared by all builds
+.github/workflows/android-build.yml   JDK 17, assembleDebug, signing check, unit + screenshot tests, artifacts
 ```
+
+The signing key in `app/signing/` is a debug key with a public password: fine for installing your
+own builds, not for a store release (sign those with a separate key kept secret).
 
 ## Build locally (optional)
 

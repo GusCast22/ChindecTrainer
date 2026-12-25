@@ -45,6 +45,14 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      # Updates only install over an earlier build signed with the same key (app/signing/debug.p12).
+      - name: Check the APK is signed with the project key
+        run: |
+          set -o pipefail
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | tee certs.txt
+          grep -qi "SHA-256 digest: ca2cf922222ddea4bb04fec4cae3008fb9fd68fcb8b394259508eb1aa628c4b9" certs.txt
+
       - name: Run unit tests (incl. Robolectric migration + screenshot tests)
         run: ./gradlew --no-daemon testDebugUnitTest
 

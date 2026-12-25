@@ -13,8 +13,21 @@ android {
         applicationId = "com.chindec.trainer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.1.0"
+        versionCode = 4
+        versionName = "2.2.0"
+    }
+
+    signingConfigs {
+        // One fixed debug key, kept in the repo (password "android"), so every CI build can update
+        // the app installed from an earlier one and keep its data. Without it each CI machine
+        // generated a random key and Android refused the update. Not meant for store releases.
+        getByName("debug") {
+            storeFile = file("signing/debug.p12")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeType = "pkcs12"
+        }
     }
 
     buildTypes {
