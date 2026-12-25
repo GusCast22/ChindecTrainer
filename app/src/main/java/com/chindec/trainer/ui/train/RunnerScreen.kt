@@ -2,6 +2,7 @@ package com.chindec.trainer.ui.train
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -220,8 +223,16 @@ fun RunnerContent(state: RunnerState, liveKg: Double?, link: LinkState, actions:
 
 @Composable
 private fun RunnerSetup(state: RunnerState, link: LinkState, actions: RunnerActions) {
+    val bg = MaterialTheme.colorScheme.background
     Column(Modifier.fillMaxSize()) {
-        RunnerSetupList(state, link, actions, Modifier.weight(1f))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            RunnerSetupList(state, link, actions, Modifier.fillMaxSize())
+            // The plan fades out above the Start button instead of being cut off.
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(24.dp)
+                    .background(Brush.verticalGradient(listOf(bg.copy(alpha = 0f), bg))),
+            )
+        }
         // Start stays within thumb reach however long the plan is.
         Button(
             onClick = actions.onStart,
@@ -239,7 +250,7 @@ private fun RunnerSetup(state: RunnerState, link: LinkState, actions: RunnerActi
 private fun RunnerSetupList(state: RunnerState, link: LinkState, actions: RunnerActions, modifier: Modifier) {
     LazyColumn(
         modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (state.description.isNotBlank()) {
@@ -516,12 +527,17 @@ private fun RunnerControls(state: RunnerState, resting: Boolean, actions: Runner
     ) {
         val tall = Modifier.height(56.dp)
         val pad = PaddingValues(horizontal = 12.dp)
+        // Pause must stand out from the phase fill behind it, in both themes.
+        val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        val tonal = ButtonDefaults.filledTonalButtonColors(
+            containerColor = if (light) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHighest,
+        )
         if (state.paused) {
             Button(onClick = actions.onResume, modifier = tall.weight(1f), contentPadding = pad) {
                 Text(stringResource(R.string.action_resume), maxLines = 1)
             }
         } else {
-            FilledTonalButton(onClick = actions.onPause, modifier = tall.weight(1f), contentPadding = pad) {
+            FilledTonalButton(onClick = actions.onPause, modifier = tall.weight(1f), contentPadding = pad, colors = tonal) {
                 Text(stringResource(R.string.action_pause), maxLines = 1)
             }
         }
