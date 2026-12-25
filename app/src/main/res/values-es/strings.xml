@@ -55,7 +55,7 @@
     <string name="body_weight_hint" formatted="false">Se usa para el % de peso corporal. Actualízalo cuando cambie.</string>
     <string name="body_weight_value">%1$s kg de peso</string>
     <string name="builtin">Incluido</string>
-    <string name="builtin_note">Cada rutina incluida empieza con un calentamiento específico de sus agarres (puedes quitarlo antes de empezar). Antes, haz 5–10 min de calentamiento general.</string>
+    <string name="builtin_note">Las rutinas incluidas empiezan con un calentamiento específico de sus agarres (salvo Suaves): puedes quitarlo o ponerlo antes de empezar. Antes, haz 5–10 min de calentamiento general.</string>
     <string name="builtin_routines">Rutinas incluidas</string>
     <string name="byte14">Byte 14 (experimental): nibble de estado %1$d · nibble de unidad %2$d</string>
     <string name="checkin_condition">¿Cómo te sentías?</string>

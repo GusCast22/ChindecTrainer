@@ -56,7 +56,7 @@
     <string name="body_weight_hint" formatted="false">Used for % of body weight. Update it when it changes.</string>
     <string name="body_weight_value">%1$s kg body weight</string>
     <string name="builtin">Built-in</string>
-    <string name="builtin_note">Each built-in routine starts with a specific warm-up for its grips (you can switch it off before starting). Do 5–10 min of general warm-up first.</string>
+    <string name="builtin_note">Built-in routines start with a specific warm-up for their grips (Light holds excepted): switch it on or off before starting. Do 5–10 min of general warm-up first.</string>
     <string name="builtin_routines">Built-in routines</string>
     <string name="byte14">Byte 14 (experimental): status nibble %1$d · unit nibble %2$d</string>
     <string name="checkin_condition">How did you feel?</string>

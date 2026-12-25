@@ -42,6 +42,7 @@ import com.chindec.trainer.data.toSpec
 import com.chindec.trainer.domain.BaselineSet
 import com.chindec.trainer.domain.RoutinePlanner
 import com.chindec.trainer.domain.SetType
+import com.chindec.trainer.domain.WarmupProtocol
 import com.chindec.trainer.ui.LocalChrome
 import com.chindec.trainer.ui.LocalNav
 import com.chindec.trainer.ui.components.ConnectionBanner
@@ -78,14 +79,23 @@ fun summarize(
     steps: List<RoutineStepEntity>,
     baselines: BaselineSet,
     countdownSec: Int,
-    /** Grips switched on in Settings; built-in routines skip the others. Null: keep all. */
-    activeGripIds: Set<Long>? = null,
+    /**
+     * Grips switched on in Settings: built-in routines skip the others, and the default warm-up
+     * needs their finger count. Null: keep every grip and leave the warm-up out.
+     */
+    activeGrips: List<GripEntity>? = null,
 ): List<RoutineSummary> {
     val byRoutine = steps.groupBy { it.routineId }
+    val activeIds = activeGrips?.map { it.id }?.toSet()
+    val fingers = activeGrips.orEmpty().associate { it.id to it.fingers }
     return routines.map { r ->
         val all = byRoutine[r.id].orEmpty()
-        val st = if (r.isPreset && activeGripIds != null) all.filter { it.gripId in activeGripIds } else all
-        val reps = RoutinePlanner.build(st.map { it.toSpec("") }, baselines.maxes)
+        val st = if (r.isPreset && activeIds != null) all.filter { it.gripId in activeIds } else all
+        val specs = st.map { it.toSpec("") }
+        val reps = RoutinePlanner.build(specs, baselines.maxes)
+        // Pulls and time as pressing play runs it: with the built-in warm-up when that is on by default.
+        val warmup = if (activeGrips != null && WarmupProtocol.recommended(specs)) WarmupProtocol.steps(specs) { fingers[it] } else emptyList()
+        val planned = if (warmup.isEmpty()) reps else WarmupProtocol.withTransition(RoutinePlanner.build(warmup + specs, baselines.maxes))
         // Intensity range of the main work (warm-up only when there is nothing else; max tests excluded).
         val notTest = st.filter { it.setType != SetType.TEST.name }
         val pcts = notTest.filter { it.setType != SetType.WARMUP.name }.ifEmpty { notTest }.flatMap { s ->
@@ -93,8 +103,8 @@ fun summarize(
         }
         RoutineSummary(
             routine = r,
-            pulls = reps.size,
-            minutes = ((RoutinePlanner.estimateDurationSec(reps, countdownSec) + 59) / 60),
+            pulls = planned.size,
+            minutes = ((RoutinePlanner.estimateDurationSec(planned, countdownSec) + 59) / 60),
             grips = st.map { it.gripId }.distinct().size,
             maxEffort = reps.isNotEmpty() && reps.all { it.isMaxEffort },
             lowPct = pcts.minOrNull() ?: 0.0,
@@ -127,7 +137,7 @@ fun TrainScreen(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val rows = remember(grips, baselines, profile) { StrengthSummary.rows(grips, baselines, profile?.bodyWeightKg ?: 0.0) }
     val summaries = remember(routines, steps, baselines, settings.countdownSec, grips) {
-        summarize(routines, steps, baselines, settings.countdownSec, grips.map { it.id }.toSet())
+        summarize(routines, steps, baselines, settings.countdownSec, grips)
     }
     fun runPreset(key: String) {
         routines.firstOrNull { it.presetKey == key }?.let { nav.runRoutine(it.id) }

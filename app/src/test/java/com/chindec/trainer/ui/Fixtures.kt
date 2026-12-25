@@ -180,7 +180,7 @@ object Fixtures {
 
     fun rows(b: BaselineSet = baselines): List<StrengthRow> = StrengthSummary.rows(grips, b, BW)
 
-    fun summaries(b: BaselineSet = baselines): List<RoutineSummary> = summarize(routines, steps, b, COUNTDOWN)
+    fun summaries(b: BaselineSet = baselines): List<RoutineSummary> = summarize(routines, steps, b, COUNTDOWN, grips)
 
     // ---------------------------------------------------------------- force traces
 
