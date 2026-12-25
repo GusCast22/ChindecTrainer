@@ -27,6 +27,7 @@ import com.chindec.trainer.ui.settings.BackupPanelContent
 import com.chindec.trainer.ui.settings.InspectorActions
 import com.chindec.trainer.ui.settings.InspectorContent
 import com.chindec.trainer.ui.theme.ChindecTheme
+import com.chindec.trainer.ui.train.RunPhase
 import com.chindec.trainer.ui.train.RunnerActions
 import com.chindec.trainer.ui.train.RunnerContent
 import com.chindec.trainer.ui.train.TrainActions
@@ -127,6 +128,19 @@ class ScreenshotTest {
         shot("13_runner_hold_no_max") { RunnerContent(state, live, Fixtures.link, RunnerActions()) }
     }
 
+    @Test
+    fun runner_hold_light() {
+        val (state, live) = Fixtures.runnerHold(ctx)
+        shot("16_runner_hold_light", dark = false) { RunnerContent(state, live, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test
+    fun runner_countdown() {
+        val (state, _) = Fixtures.runnerHold(ctx)
+        val ready = state.copy(phase = RunPhase.COUNTDOWN, phaseTotalMs = 5_000L, phaseRemainingMs = 3_400L, repPeakKg = 0.0)
+        shot("17_runner_countdown") { RunnerContent(ready, 0.1, Fixtures.link, RunnerActions()) }
+    }
+
     @Test @Config(qualifiers = TALL)
     fun train_two_fingers() = shot("14_train_two_fingers") {
         val b = Fixtures.baselinesWithTwoFingers
@@ -204,4 +218,10 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = PHONE_ES)
     fun backup_es() = shot("27_backup_es", dark = false) { Backup() }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun runner_rest_es() {
+        val state = Fixtures.runnerRest(ctx)
+        shot("28_runner_rest_es", dark = false) { RunnerContent(state, 0.3, Fixtures.link, RunnerActions()) }
+    }
 }

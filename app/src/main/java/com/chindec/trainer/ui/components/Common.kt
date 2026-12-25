@@ -1,9 +1,7 @@
 package com.chindec.trainer.ui.components
 
 import android.view.View
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,10 +14,13 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,7 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -53,7 +56,7 @@ import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.theme.NumeralFamily
 import java.util.WeakHashMap
 
-/** Card-like container used across screens. */
+/** Tonal container used across screens. No outline: the step in surface tone does the grouping. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
@@ -69,9 +72,8 @@ fun Panel(
         modifier = modifier.fillMaxWidth().clip(shape).let { if (onClick != null) it.clickable(onClick = onClick) else it },
         shape = shape,
         color = color,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(contentPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (title != null || trailing != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (title != null) {
@@ -89,12 +91,11 @@ fun Panel(
 
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text.uppercase(),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            letterSpacing = 1.2.sp,
+            text,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
         action?.invoke()
@@ -124,13 +125,12 @@ fun Banner(
     Row(
         modifier.fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(c.copy(alpha = 0.12f))
-            .border(1.dp, c.copy(alpha = 0.35f), MaterialTheme.shapes.small)
-            .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+            .background(c.copy(alpha = 0.14f))
+            .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).background(c, CircleShape))
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             if (title != null) Text(title, style = MaterialTheme.typography.titleSmall, color = c)
             Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
@@ -158,7 +158,7 @@ fun StatTile(
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(value, fontFamily = NumeralFamily, fontSize = 26.sp, color = color, maxLines = 1)
+            Text(value, fontFamily = NumeralFamily, fontSize = 28.sp, color = color, maxLines = 1)
             if (unit != null) {
                 Spacer(Modifier.width(3.dp))
                 Text(unit, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
@@ -168,16 +168,20 @@ fun StatTile(
     }
 }
 
-/** Colored circle with the hand's short label (L/R, I/D). */
+/** Solid circle in the hand's color with its short label (L/R, I/D). */
 @Composable
 fun HandBadge(hand: Hand, modifier: Modifier = Modifier, size: Dp = 26.dp) {
     val c = AppTheme.colors.hand(hand)
-    Box(modifier.size(size).background(c.copy(alpha = 0.18f), CircleShape).border(1.5.dp, c, CircleShape), contentAlignment = Alignment.Center) {
+    // The letter must fit the circle whatever the system font scale is.
+    val letterSize = with(LocalDensity.current) { (size * 0.52f).toSp() }
+    Box(modifier.size(size).background(c, CircleShape), contentAlignment = Alignment.Center) {
         Text(
             androidx.compose.ui.res.stringResource(handShortRes(hand)),
-            color = c,
+            color = MaterialTheme.colorScheme.surface,
+            fontFamily = NumeralFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = (size.value * 0.46f).sp,
+            fontSize = letterSize,
+            lineHeight = letterSize,
         )
     }
 }
@@ -189,7 +193,7 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier, filled: Bool
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(if (filled) color else color.copy(alpha = 0.14f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         color = if (filled) MaterialTheme.colorScheme.surface else color,
         style = MaterialTheme.typography.labelMedium,
         maxLines = 1,
@@ -207,25 +211,30 @@ fun <T> SegmentedToggle(
     label: @Composable (T) -> String,
 ) {
     Row(
-        modifier.clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+            .padding(4.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { o ->
             val isSel = o == selected
-            val c = color(o) ?: MaterialTheme.colorScheme.primary
+            // The chosen segment is a solid block (in its meaning color when it has one).
+            val c = color(o) ?: MaterialTheme.colorScheme.onSurface
             Box(
                 Modifier.weight(1f)
+                    .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(if (isSel) c.copy(alpha = 0.22f) else Color.Transparent)
-                    .border(1.dp, if (isSel) c else Color.Transparent, RoundedCornerShape(8.dp))
-                    .clickable { onSelect(o) }
-                    .padding(vertical = 9.dp, horizontal = 4.dp),
+                    .background(if (isSel) c else Color.Transparent)
+                    .selectable(selected = isSel, onClick = { onSelect(o) }, role = Role.RadioButton)
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     label(o),
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (isSel) c else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isSel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -244,19 +253,17 @@ fun <T> ChipRow(
     modifier: Modifier = Modifier,
     label: @Composable (T) -> String,
 ) {
-    Row(modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         options.forEach { o ->
             val isSel = o == selected
-            val c = MaterialTheme.colorScheme.primary
             Text(
                 label(o),
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
-                    .background(if (isSel) c.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(1.dp, if (isSel) c else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
-                    .clickable { onSelect(o) }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                color = if (isSel) c else MaterialTheme.colorScheme.onSurface,
+                    .background(if (isSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f))
+                    .selectable(selected = isSel, onClick = { onSelect(o) }, role = Role.RadioButton)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                color = if (isSel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
             )
@@ -387,11 +394,11 @@ fun KeepScreenOn() {
     }
 }
 
-/** Horizontal bar 0..1 with rounded ends. */
+/** Horizontal bar 0..1 with rounded ends. The track is translucent so it reads on any background. */
 @Composable
 fun MeterBar(fraction: Float, color: Color, modifier: Modifier = Modifier, height: Dp = 8.dp) {
     Box(
-        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)),
     ) {
         Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(height).clip(RoundedCornerShape(50)).background(color))
     }

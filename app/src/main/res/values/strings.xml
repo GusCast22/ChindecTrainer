@@ -156,7 +156,6 @@
     <string name="inspector_title">BLE inspector</string>
     <string name="intensity_max">Max</string>
     <string name="intensity_max_effort">max effort</string>
-    <string name="kg_and_seconds">kg · %1$d s left</string>
     <string name="kg_range">%1$s–%2$s kg</string>
     <string name="last_pull">Last pull</string>
     <string name="link_bt_off">Bluetooth is off</string>
@@ -199,7 +198,7 @@
     <string name="new_best_text">Save the session to update your max: routines will scale to it.</string>
     <string name="new_max_delta">new max +%1$s</string>
     <string name="new_routine">New routine</string>
-    <string name="next_up">NEXT</string>
+    <string name="next_up">Next</string>
     <string name="no_data_text">No force readings were recorded (scale not connected?). There is nothing to save.</string>
     <string name="no_data_title">No data</string>
     <string name="no_max_text" formatted="false">Targets show as % effort until you test it.</string>
@@ -233,12 +232,12 @@
     <string name="peak_value">peak %1$s kg</string>
     <string name="perm_location">Precise location</string>
     <string name="perm_nearby">Nearby devices</string>
-    <string name="phase_get_ready">GET READY</string>
-    <string name="phase_hold">HOLD</string>
-    <string name="phase_max">MAX!</string>
-    <string name="phase_pull">PULL</string>
-    <string name="phase_rest">REST</string>
-    <string name="phase_switch">SWITCH HANDS</string>
+    <string name="phase_get_ready">Get ready</string>
+    <string name="phase_hold">Hold</string>
+    <string name="phase_max">All out!</string>
+    <string name="phase_pull">Pull!</string>
+    <string name="phase_rest">Rest</string>
+    <string name="phase_switch">Switch hands</string>
     <string name="plan">Plan</string>
     <string name="plan_beat">max effort · best %1$s kg</string>
     <string name="plan_empty">This routine has no steps.</string>
@@ -303,7 +302,6 @@
     <string name="scan_error_retrying">Retrying automatically in a few seconds…</string>
     <string name="scan_error_toggle_bt">Bluetooth refused the scan: try switching Bluetooth off and on.</string>
     <string name="scan_error_unsupported">This phone doesn\'t support BLE scanning.</string>
-    <string name="seconds_word">seconds</string>
     <string name="seq_left_first">Left first</string>
     <string name="seq_left_only">Left only</string>
     <string name="seq_right_first">Right first</string>

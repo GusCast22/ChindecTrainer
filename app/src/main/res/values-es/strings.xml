@@ -155,7 +155,6 @@
     <string name="inspector_title">Inspector BLE</string>
     <string name="intensity_max">Máx.</string>
     <string name="intensity_max_effort">a tope</string>
-    <string name="kg_and_seconds">kg · quedan %1$d s</string>
     <string name="kg_range">%1$s–%2$s kg</string>
     <string name="last_pull">Último tirón</string>
     <string name="link_bt_off">Bluetooth desactivado</string>
@@ -198,7 +197,7 @@
     <string name="new_best_text">Guarda la sesión para actualizar tu máximo: las rutinas se escalarán a él.</string>
     <string name="new_max_delta">nuevo máx. +%1$s</string>
     <string name="new_routine">Nueva rutina</string>
-    <string name="next_up">SIGUIENTE</string>
+    <string name="next_up">Siguiente</string>
     <string name="no_data_text">No se registraron lecturas de fuerza (¿báscula desconectada?). No hay nada que guardar.</string>
     <string name="no_data_title">Sin datos</string>
     <string name="no_max_text" formatted="false">Los objetivos se muestran como % de esfuerzo hasta que hagas el test.</string>
@@ -232,12 +231,12 @@
     <string name="peak_value">pico %1$s kg</string>
     <string name="perm_location">Ubicación precisa</string>
     <string name="perm_nearby">Dispositivos cercanos</string>
-    <string name="phase_get_ready">PREPÁRATE</string>
-    <string name="phase_hold">MANTÉN</string>
-    <string name="phase_max">¡A TOPE!</string>
-    <string name="phase_pull">¡TIRA!</string>
-    <string name="phase_rest">DESCANSO</string>
-    <string name="phase_switch">CAMBIA DE MANO</string>
+    <string name="phase_get_ready">Prepárate</string>
+    <string name="phase_hold">Mantén</string>
+    <string name="phase_max">¡A tope!</string>
+    <string name="phase_pull">¡Tira!</string>
+    <string name="phase_rest">Descanso</string>
+    <string name="phase_switch">Cambia de mano</string>
     <string name="plan">Plan</string>
     <string name="plan_beat">a tope · mejor %1$s kg</string>
     <string name="plan_empty">Esta rutina no tiene pasos.</string>
@@ -302,7 +301,6 @@
     <string name="scan_error_retrying">Reintentando automáticamente en unos segundos…</string>
     <string name="scan_error_toggle_bt">El Bluetooth rechazó el escaneo: prueba a apagarlo y encenderlo.</string>
     <string name="scan_error_unsupported">Este móvil no admite escaneo BLE.</string>
-    <string name="seconds_word">segundos</string>
     <string name="seq_left_first">Izquierda primero</string>
     <string name="seq_left_only">Solo izquierda</string>
     <string name="seq_right_first">Derecha primero</string>

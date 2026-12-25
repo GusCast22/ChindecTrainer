@@ -30,10 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -181,22 +181,28 @@ fun LiveContent(
 private fun Readout(state: LiveState, liveKg: Double?, bodyWeightKg: Double, link: LinkState, actions: LiveActions) {
     val receiving = link.status == LinkStatus.RECEIVING
     Panel {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth()) {
+            // Sized in dp: already huge, it must not overflow with large system fonts.
+            val big = with(LocalDensity.current) { 96.dp.toSp() }
             Text(
                 if (receiving) fmt(liveKg, 1) else "––",
+                Modifier.alignByBaseline(),
                 fontFamily = NumeralFamily,
-                fontSize = 84.sp,
-                color = if (state.pulling) AppTheme.colors.brand else MaterialTheme.colorScheme.onSurface,
+                fontSize = big,
+                lineHeight = big,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false,
             )
-            Text(" kg", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 16.dp))
+            Text(" kg", Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 12.dp)) {
+            Column(Modifier.align(Alignment.Bottom).padding(bottom = 14.dp), horizontalAlignment = Alignment.End) {
                 val pct = if (receiving && liveKg != null) StrengthMath.pctBodyWeight(liveKg, bodyWeightKg) else null
                 Text(stringResource(R.string.pct_bw_value, fmt(pct, 0)), style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (state.pulling) stringResource(R.string.pulling) else stringResource(R.string.ready),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (state.pulling) AppTheme.colors.brand else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (state.pulling) AppTheme.colors.good else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -297,8 +303,13 @@ private fun SessionPanel(saved: List<SavedPull>, grips: List<GripEntity>, action
                 Spacer(Modifier.width(8.dp))
                 Text(gripNameFor(s.gripId, s.gripName, grips), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.peak_avg_value, fmt(s.peakKg, 1), fmt(s.avgKg, 1)), style = MaterialTheme.typography.bodyMedium)
-                IconButton(onClick = { actions.onDelete(s.id) }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_delete), modifier = Modifier.size(18.dp))
+                IconButton(onClick = { actions.onDelete(s.id) }) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.action_delete),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }

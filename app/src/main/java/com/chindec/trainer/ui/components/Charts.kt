@@ -1,16 +1,14 @@
 package com.chindec.trainer.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -218,7 +216,8 @@ fun ForceGauge(
     color: Color = AppTheme.colors.brand,
     height: Dp = 30.dp,
 ) {
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    // Translucent, so the gauge also reads over the runner's phase fill.
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     val zoneColor = AppTheme.colors.good
     val refColor = AppTheme.colors.warn
     val tick = MaterialTheme.colorScheme.onSurface
@@ -251,24 +250,14 @@ fun ForceGauge(
     }
 }
 
-/** Circular progress ring for phase timers; [content] is drawn in the middle. */
-@Composable
-fun PhaseRing(
-    progress: Float,
-    color: Color,
-    modifier: Modifier = Modifier,
-    stroke: Dp = 14.dp,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.matchParentSize()) {
-            val s = stroke.toPx()
-            val d = size.minDimension - s
-            val tl = Offset((size.width - d) / 2f, (size.height - d) / 2f)
-            drawArc(track, 0f, 360f, false, tl, Size(d, d), style = Stroke(s))
-            drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, tl, Size(d, d), style = Stroke(s, cap = StrokeCap.Round))
-        }
-        content()
-    }
+/**
+ * The screen as the phase timer: the bottom [fraction] of the element is filled with [color] and
+ * drains as the phase runs out, with a firmer line at the level. Readable from across the room.
+ */
+fun Modifier.phaseFill(fraction: Float, color: Color, alpha: Float): Modifier = drawBehind {
+    val f = fraction.coerceIn(0f, 1f)
+    if (f <= 0f) return@drawBehind
+    val top = size.height * (1f - f)
+    drawRect(color.copy(alpha = alpha), Offset(0f, top), Size(size.width, size.height - top))
+    drawLine(color.copy(alpha = (alpha * 2.5f).coerceAtMost(1f)), Offset(0f, top), Offset(size.width, top), strokeWidth = 3.dp.toPx())
 }

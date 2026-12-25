@@ -1,5 +1,6 @@
 package com.chindec.trainer.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -137,14 +141,14 @@ fun StrengthPanel(
 
 @Composable
 private fun GripStrength(row: StrengthRow, scaleMax: Double, nowMs: Long, onTestGrip: ((GripEntity) -> Unit)?) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(gripName(row.grip), style = MaterialTheme.typography.titleSmall)
                 val tested = row.lastTestedAt
                 Text(
                     if (tested == null) stringResource(R.string.not_tested) else testedAgo(tested, nowMs),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -159,33 +163,70 @@ private fun GripStrength(row: StrengthRow, scaleMax: Double, nowMs: Long, onTest
                 TextButton(onClick = { onTestGrip(row.grip) }) { Text(stringResource(R.string.action_test)) }
             }
         }
-        HandStrengthBar(Hand.LEFT, row, scaleMax)
-        HandStrengthBar(Hand.RIGHT, row, scaleMax)
+        BalanceRow(row, scaleMax)
+    }
+}
+
+/**
+ * Left and right on one line, growing out from a shared center: which hand is stronger, and by
+ * how much, shows at a glance. The flagged weaker hand's number turns amber.
+ */
+@Composable
+private fun BalanceRow(row: StrengthRow, scaleMax: Double) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        HandBadge(Hand.LEFT, size = 24.dp)
+        HandValue(Hand.LEFT, row, Modifier.padding(start = 8.dp, end = 10.dp), Alignment.Start)
+        BalanceBar(row.left.kg, row.right.kg, scaleMax, Modifier.weight(1f).height(12.dp))
+        HandValue(Hand.RIGHT, row, Modifier.padding(start = 10.dp, end = 8.dp), Alignment.End)
+        HandBadge(Hand.RIGHT, size = 24.dp)
     }
 }
 
 @Composable
-private fun HandStrengthBar(hand: Hand, row: StrengthRow, scaleMax: Double) {
+private fun HandValue(hand: Hand, row: StrengthRow, modifier: Modifier, align: Alignment.Horizontal) {
     val hs = row.hand(hand)
-    val c = AppTheme.colors.hand(hand)
     val weaker = row.asymmetry?.let { it.flagged && it.weaker == hand } == true
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        HandBadge(hand, size = 22.dp)
-        Spacer(Modifier.width(8.dp))
-        MeterBar(((hs.kg ?: 0.0) / scaleMax).toFloat(), c, Modifier.weight(1f), height = 10.dp)
-        Spacer(Modifier.width(10.dp))
-        Row(Modifier.widthIn(min = 112.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.End) {
-            Text(fmt(hs.kg, 1), fontFamily = NumeralFamily, fontSize = 20.sp, color = if (weaker) AppTheme.colors.warn else MaterialTheme.colorScheme.onSurface)
-            Text(" kg", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
-            if (hs.pctBw != null) {
-                Text(
-                    "  " + stringResource(R.string.pct_bw_value, fmt(hs.pctBw, 0)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 3.dp),
-                )
-            }
+    Column(modifier.widthIn(min = 64.dp), horizontalAlignment = align) {
+        Row {
+            Text(
+                fmt(hs.kg, 1),
+                Modifier.alignByBaseline(),
+                fontFamily = NumeralFamily,
+                fontSize = 22.sp,
+                color = if (weaker) AppTheme.colors.warn else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            Text(" kg", Modifier.alignByBaseline(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (hs.pctBw != null) {
+            Text(
+                stringResource(R.string.pct_bw_value, fmt(hs.pctBw, 0)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BalanceBar(leftKg: Double?, rightKg: Double?, scaleMax: Double, modifier: Modifier) {
+    val leftColor = AppTheme.colors.left
+    val rightColor = AppTheme.colors.right
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    val center = MaterialTheme.colorScheme.onSurfaceVariant
+    Canvas(modifier) {
+        val h = size.height
+        val mid = size.width / 2f
+        val gap = 2.dp.toPx()
+        val half = (mid - gap).coerceAtLeast(0f)
+        val round = CornerRadius(h / 2f, h / 2f)
+        drawRoundRect(track, cornerRadius = round)
+        val l = ((leftKg ?: 0.0) / scaleMax).toFloat().coerceIn(0f, 1f) * half
+        val r = ((rightKg ?: 0.0) / scaleMax).toFloat().coerceIn(0f, 1f) * half
+        if (l > 0f) drawRoundRect(leftColor, topLeft = Offset(mid - gap - l, 0f), size = Size(l, h), cornerRadius = round)
+        if (r > 0f) drawRoundRect(rightColor, topLeft = Offset(mid + gap, 0f), size = Size(r, h), cornerRadius = round)
+        drawLine(center, Offset(mid, -3.dp.toPx()), Offset(mid, h + 3.dp.toPx()), strokeWidth = 1.5.dp.toPx())
     }
 }
 

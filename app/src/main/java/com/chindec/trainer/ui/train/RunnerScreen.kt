@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,9 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +73,6 @@ import com.chindec.trainer.ui.components.HandBadge
 import com.chindec.trainer.ui.components.KeepScreenOn
 import com.chindec.trainer.ui.components.MeterBar
 import com.chindec.trainer.ui.components.Panel
-import com.chindec.trainer.ui.components.PhaseRing
 import com.chindec.trainer.ui.components.Pill
 import com.chindec.trainer.ui.components.ScreenScaffold
 import com.chindec.trainer.ui.components.SegmentedToggle
@@ -78,6 +80,7 @@ import com.chindec.trainer.ui.components.StatTile
 import com.chindec.trainer.ui.components.fmt
 import com.chindec.trainer.ui.components.fmtClock
 import com.chindec.trainer.ui.components.handRes
+import com.chindec.trainer.ui.components.phaseFill
 import com.chindec.trainer.ui.components.setTypeRes
 import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.theme.NumeralFamily
@@ -149,12 +152,13 @@ fun RunnerScreen(container: AppContainer, routineId: Long?, testGripId: Long?, o
     }
 }
 
+/** The hand while getting ready, the force zone while pulling, calm neutral while resting. */
 @Composable
 private fun phaseColor(state: RunnerState, liveKg: Double?): Color {
     val colors = AppTheme.colors
     val rep = state.current
     return when (state.phase) {
-        RunPhase.COUNTDOWN -> colors.brand
+        RunPhase.COUNTDOWN -> if (rep == null) colors.brand else colors.hand(rep.hand)
         RunPhase.RAMP, RunPhase.HOLD -> if (rep == null) colors.brand else zoneColor(rep, liveKg)
         RunPhase.REST -> colors.rest
         RunPhase.DONE -> colors.good
@@ -162,7 +166,7 @@ private fun phaseColor(state: RunnerState, liveKg: Double?): Color {
     }
 }
 
-/** Green in the target zone, amber below, red above; hand color for max-effort pulls. */
+/** Green in the target zone, amber below, red above; the hand's color when there is no zone. */
 @Composable
 fun zoneColor(rep: PlannedRep, kg: Double?): Color {
     val colors = AppTheme.colors
@@ -170,7 +174,7 @@ fun zoneColor(rep: PlannedRep, kg: Double?): Color {
     val high = rep.targetHighKg
     return when {
         rep.isMaxEffort -> colors.hand(rep.hand)
-        kg == null || low == null || high == null -> colors.brand
+        kg == null || low == null || high == null -> colors.hand(rep.hand)
         kg < low -> colors.warn
         kg > high -> colors.bad
         else -> colors.good
@@ -180,20 +184,27 @@ fun zoneColor(rep: PlannedRep, kg: Double?): Color {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RunnerContent(state: RunnerState, liveKg: Double?, link: LinkState, actions: RunnerActions) {
-    val base = MaterialTheme.colorScheme.background
     val tint = phaseColor(state, liveKg)
-    val bg by animateColorAsState(
-        if (state.phase == RunPhase.SETUP) base else lerp(base, tint, 0.10f),
-        label = "phaseBackground",
-    )
+    val active = !state.loading && !state.notFound && state.phase != RunPhase.SETUP && state.phase != RunPhase.DONE
+    // The screen is the timer: the phase color fills it and drains as the phase runs out.
+    val remaining = if (active) state.phaseRemainingMs.toFloat() / state.phaseTotalMs.coerceAtLeast(1L) else 0f
+    val fill by animateColorAsState(tint, label = "phaseFill")
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    val fillAlpha = when (state.phase) {
+        RunPhase.RAMP, RunPhase.HOLD -> if (light) 0.20f else 0.26f
+        RunPhase.COUNTDOWN -> if (light) 0.16f else 0.20f
+        else -> if (light) 0.08f else 0.10f
+    }
     ScreenScaffold(
         title = state.title,
         topLevel = false,
         onBack = actions.onBack,
         showProfile = state.phase == RunPhase.SETUP,
-        containerColor = bg,
     ) { pad ->
-        Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+        Box(
+            Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()
+                .then(if (active) Modifier.phaseFill(remaining, fill, fillAlpha) else Modifier),
+        ) {
             when {
                 state.loading -> Unit
                 state.notFound -> EmptyNote(stringResource(R.string.routine_not_found))
@@ -209,9 +220,26 @@ fun RunnerContent(state: RunnerState, liveKg: Double?, link: LinkState, actions:
 
 @Composable
 private fun RunnerSetup(state: RunnerState, link: LinkState, actions: RunnerActions) {
+    Column(Modifier.fillMaxSize()) {
+        RunnerSetupList(state, link, actions, Modifier.weight(1f))
+        // Start stays within thumb reach however long the plan is.
+        Button(
+            onClick = actions.onStart,
+            enabled = state.reps.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).height(60.dp),
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.action_start), style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun RunnerSetupList(state: RunnerState, link: LinkState, actions: RunnerActions, modifier: Modifier) {
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (state.description.isNotBlank()) {
@@ -255,17 +283,6 @@ private fun RunnerSetup(state: RunnerState, link: LinkState, actions: RunnerActi
             }
         } else {
             item { Banner(stringResource(R.string.max_test_hint), kind = BannerKind.INFO) }
-        }
-        item {
-            Button(
-                onClick = actions.onStart,
-                enabled = state.reps.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.action_start), style = MaterialTheme.typography.titleMedium)
-            }
         }
     }
 }
@@ -348,11 +365,12 @@ private fun PlanPreview(reps: List<PlannedRep>) {
     }
 }
 
+/** Only the sets that need attention are colored: tests (all-out) and extra sets (weaker hand). */
 @Composable
 fun setTypeColor(t: SetType): Color = when (t) {
     SetType.TEST -> AppTheme.colors.bad
-    SetType.WARMUP -> AppTheme.colors.rest
-    SetType.WORK -> AppTheme.colors.brand
+    SetType.WARMUP -> AppTheme.colors.idle
+    SetType.WORK -> MaterialTheme.colorScheme.onSurface
     SetType.EXTRA -> AppTheme.colors.warn
 }
 
@@ -365,103 +383,153 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
     val rep = if (resting) state.next ?: current else current
     val pulling = state.phase == RunPhase.RAMP || state.phase == RunPhase.HOLD
     val colors = AppTheme.colors
+    val secLeft = ceil(state.phaseRemainingMs / 1000.0).toInt()
     Column(Modifier.fillMaxSize()) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(R.string.pull_n_of, current.index + 1, state.reps.size),
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(fmtClock(state.elapsedSec), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            MeterBar((current.index + if (resting) 1f else 0f) / state.reps.size.coerceAtLeast(1), colors.brand, height = 6.dp)
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HandBadge(rep.hand, size = 46.dp)
-                Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                    if (resting) {
-                        Text(stringResource(R.string.next_up), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(stringResource(handRes(rep.hand)), style = MaterialTheme.typography.headlineSmall, color = colors.hand(rep.hand))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        rep.gripName + " · " + setLine(rep),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        stringResource(R.string.pull_n_of, current.index + 1, state.reps.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f),
                     )
+                    Text(fmtClock(state.elapsedSec), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Pill(stringResource(setTypeRes(rep.setType)), setTypeColor(rep.setType))
+                MeterBar(
+                    (current.index + if (resting) 1f else 0f) / state.reps.size.coerceAtLeast(1),
+                    MaterialTheme.colorScheme.onSurface,
+                    height = 4.dp,
+                )
             }
+
+            HandHeader(rep, next = resting)
 
             if (state.paused) Banner(stringResource(R.string.paused_hint), kind = BannerKind.INFO, title = stringResource(R.string.paused))
 
-            val total = state.phaseTotalMs.coerceAtLeast(1L)
-            val secLeft = ceil(state.phaseRemainingMs / 1000.0).toInt()
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PhaseRing(
-                    progress = state.phaseRemainingMs.toFloat() / total,
-                    color = phaseColor,
-                    modifier = Modifier.size(256.dp),
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            phaseLabel(state, current),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = phaseColor,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.5.sp,
-                        )
-                        if (pulling) {
-                            Text(fmt(liveKg ?: 0.0, 1), fontFamily = NumeralFamily, fontSize = 66.sp, color = phaseColor)
-                            Text(stringResource(R.string.kg_and_seconds, secLeft), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            Text(fmtClock(secLeft), fontFamily = NumeralFamily, fontSize = 76.sp, color = MaterialTheme.colorScheme.onSurface)
-                            Text(stringResource(R.string.seconds_word), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+            // The phase and its numbers, big enough to read from the floor in the middle of a set.
+            Column {
+                Text(phaseLabel(state, current), style = MaterialTheme.typography.headlineMedium, color = phaseColor)
+                Row(Modifier.fillMaxWidth()) {
+                    if (pulling) {
+                        BigNumeral(fmt(liveKg ?: 0.0, 1), 112.dp, Modifier.alignByBaseline())
+                        UnitLabel("kg", Modifier.alignByBaseline())
+                        Spacer(Modifier.weight(1f))
+                        BigNumeral(secLeft.toString(), 64.dp, Modifier.alignByBaseline())
+                        UnitLabel("s", Modifier.alignByBaseline())
+                    } else {
+                        // Under a minute the seconds alone read faster than a clock.
+                        BigNumeral(if (secLeft < 60) secLeft.toString() else fmtClock(secLeft), 112.dp, Modifier.alignByBaseline())
+                        if (secLeft < 60) UnitLabel("s", Modifier.alignByBaseline())
                     }
                 }
             }
 
-            TargetLine(state, rep)
             val best = listOfNotNull(rep.maxKg, state.sessionBest(rep.gripId, rep.hand)).maxOrNull()
             val scale = listOfNotNull(rep.targetHighKg?.times(1.3), best?.times(1.15), state.repPeakKg * 1.1, liveKg?.times(1.1), 20.0).max()
-            ForceGauge(
-                valueKg = if (pulling) liveKg else null,
-                scaleMaxKg = scale,
-                zoneLow = rep.targetLowKg,
-                zoneHigh = rep.targetHighKg,
-                peakKg = if (pulling) state.repPeakKg else null,
-                referenceKg = if (rep.isMaxEffort) best else null,
-                color = if (pulling) phaseColor else colors.idle,
-            )
-            if (pulling && state.bodyWeightKg > 0 && liveKg != null) {
-                Text(
-                    stringResource(R.string.pct_bw_value, fmt(StrengthMath.pctBodyWeight(liveKg, state.bodyWeightKg), 0)) +
-                        "  ·  " + stringResource(R.string.peak_value, fmt(state.repPeakKg, 1)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ForceGauge(
+                    valueKg = if (pulling) liveKg else null,
+                    scaleMaxKg = scale,
+                    zoneLow = rep.targetLowKg,
+                    zoneHigh = rep.targetHighKg,
+                    peakKg = if (pulling) state.repPeakKg else null,
+                    referenceKg = if (rep.isMaxEffort) best else null,
+                    color = if (pulling) phaseColor else colors.idle,
+                    height = 44.dp,
                 )
+                TargetLine(state, rep)
+                if (pulling && state.bodyWeightKg > 0 && liveKg != null) {
+                    Text(
+                        stringResource(R.string.pct_bw_value, fmt(StrengthMath.pctBodyWeight(liveKg, state.bodyWeightKg), 0)) +
+                            "  ·  " + stringResource(R.string.peak_value, fmt(state.repPeakKg, 1)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             val last = state.lastResult
             if (resting && last != null) LastPullCard(last)
         }
-        // Controls stay at the bottom, within thumb reach.
-        Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedButton(onClick = if (state.paused) actions.onResume else actions.onPause, modifier = Modifier.weight(1f)) {
-                Text(stringResource(if (state.paused) R.string.action_resume else R.string.action_pause))
+        RunnerControls(state, resting, actions)
+    }
+}
+
+/** Who pulls next and how: the hand is the biggest thing after the numbers. */
+@Composable
+private fun HandHeader(rep: PlannedRep, next: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        HandBadge(rep.hand, size = 52.dp)
+        Column(Modifier.padding(start = 14.dp).weight(1f)) {
+            if (next) {
+                Text(stringResource(R.string.next_up), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            OutlinedButton(onClick = actions.onSkip, modifier = Modifier.weight(1f)) {
-                Text(stringResource(if (resting) R.string.action_skip_rest else R.string.action_skip_pull))
+            Text(stringResource(handRes(rep.hand)), style = MaterialTheme.typography.headlineLarge, color = AppTheme.colors.hand(rep.hand))
+            Text(rep.gripName, style = MaterialTheme.typography.titleMedium)
+            Text(setLine(rep), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Pill(stringResource(setTypeRes(rep.setType)), setTypeColor(rep.setType))
+    }
+}
+
+/** Display numerals are sized in dp: they are already huge and must not overflow with large system fonts. */
+@Composable
+private fun BigNumeral(text: String, size: Dp, modifier: Modifier = Modifier) {
+    val textSize = with(LocalDensity.current) { size.toSp() }
+    Text(
+        text,
+        modifier,
+        color = MaterialTheme.colorScheme.onSurface,
+        fontSize = textSize,
+        fontFamily = NumeralFamily,
+        fontWeight = FontWeight.Bold,
+        lineHeight = textSize,
+        maxLines = 1,
+        softWrap = false,
+    )
+}
+
+@Composable
+private fun UnitLabel(text: String, modifier: Modifier = Modifier) {
+    val textSize = with(LocalDensity.current) { 26.dp.toSp() }
+    Text(
+        text,
+        modifier.padding(start = 6.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontSize = textSize,
+        fontFamily = NumeralFamily,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
+}
+
+/** Controls stay at the bottom, within thumb reach, and big enough to hit with chalky fingers. */
+@Composable
+private fun RunnerControls(state: RunnerState, resting: Boolean, actions: RunnerActions) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val tall = Modifier.height(56.dp)
+        val pad = PaddingValues(horizontal = 12.dp)
+        if (state.paused) {
+            Button(onClick = actions.onResume, modifier = tall.weight(1f), contentPadding = pad) {
+                Text(stringResource(R.string.action_resume), maxLines = 1)
             }
-            TextButton(onClick = actions.onFinish) { Text(stringResource(R.string.action_finish)) }
+        } else {
+            FilledTonalButton(onClick = actions.onPause, modifier = tall.weight(1f), contentPadding = pad) {
+                Text(stringResource(R.string.action_pause), maxLines = 1)
+            }
+        }
+        OutlinedButton(onClick = actions.onSkip, modifier = tall.weight(1f), contentPadding = pad) {
+            Text(stringResource(if (resting) R.string.action_skip_rest else R.string.action_skip_pull), textAlign = TextAlign.Center)
+        }
+        TextButton(onClick = actions.onFinish, modifier = tall, contentPadding = pad) {
+            Text(stringResource(R.string.action_finish), maxLines = 1)
         }
     }
 }

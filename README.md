@@ -54,7 +54,10 @@ changing phones or uninstalling.
 4. **Train.** Pick a routine, check the plan (kg targets for each hand), optionally run it at 90 or
    95%, and start. Routines work without a max too (the gauge then shows force only), and the plan
    tells you which grips still need a test. The runner guides countdown → ramp → hold → rest with a live gauge, a target
-   zone, beeps, vibration and **voice cues** (hand, grip and target).
+   zone, beeps, vibration and **voice cues** (hand, grip and target). The screen itself is the timer: it fills
+   with the hand's color while you get ready and with the zone color while you pull (green in range, amber
+   short, red over), and drains as the phase runs out, with the force and the seconds left big enough to
+   read from the floor.
 5. **Check in** at the end (fresh/fatigued, pain traffic light, notes) and save.
 
 **Asymmetry:** when one hand is more than **10%** weaker on a grip, the app flags it, starts each
