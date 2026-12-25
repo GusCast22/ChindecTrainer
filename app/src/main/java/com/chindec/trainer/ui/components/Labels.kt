@@ -56,23 +56,34 @@ import com.chindec.trainer.domain.SetType
 
 @StringRes fun gripNameRes(key: String?): Int? = when (key) {
     SeedData.HALF_CRIMP -> R.string.grip_half_crimp
-    SeedData.OPEN_HAND -> R.string.grip_open_hand
+    SeedData.FULL_CRIMP -> R.string.grip_full_crimp
     SeedData.THREE_FINGER -> R.string.grip_three_finger
+    SeedData.TWO_IM_OPEN -> R.string.grip_two_im_open
+    SeedData.TWO_MR_OPEN -> R.string.grip_two_mr_open
+    SeedData.TWO_IM_CRIMP -> R.string.grip_two_im_crimp
+    SeedData.TWO_MR_CRIMP -> R.string.grip_two_mr_crimp
+    SeedData.OPEN_HAND -> R.string.grip_open_hand
     else -> null
 }
 
 @StringRes fun gripDescRes(key: String?): Int? = when (key) {
     SeedData.HALF_CRIMP -> R.string.grip_half_crimp_desc
-    SeedData.OPEN_HAND -> R.string.grip_open_hand_desc
+    SeedData.FULL_CRIMP -> R.string.grip_full_crimp_desc
     SeedData.THREE_FINGER -> R.string.grip_three_finger_desc
+    SeedData.TWO_IM_OPEN -> R.string.grip_two_im_open_desc
+    SeedData.TWO_MR_OPEN -> R.string.grip_two_mr_open_desc
+    SeedData.TWO_IM_CRIMP -> R.string.grip_two_im_crimp_desc
+    SeedData.TWO_MR_CRIMP -> R.string.grip_two_mr_crimp_desc
+    SeedData.OPEN_HAND -> R.string.grip_open_hand_desc
     else -> null
 }
 
 @StringRes fun presetTitleRes(key: String?): Int? = when (key) {
     SeedData.MAX_TEST -> R.string.preset_max_test
-    SeedData.WARMUP -> R.string.preset_warmup
+    SeedData.MAX_TEST_TWO -> R.string.preset_max_test_two
     SeedData.MAX_HOLDS -> R.string.preset_max_holds
     SeedData.STRENGTH -> R.string.preset_strength
+    SeedData.STRENGTH_TWO -> R.string.preset_strength_two
     SeedData.INTERMITTENT -> R.string.preset_intermittent
     SeedData.ENDURANCE -> R.string.preset_endurance
     SeedData.LIGHT -> R.string.preset_light
@@ -81,9 +92,10 @@ import com.chindec.trainer.domain.SetType
 
 @StringRes fun presetDescRes(key: String?): Int? = when (key) {
     SeedData.MAX_TEST -> R.string.preset_max_test_desc
-    SeedData.WARMUP -> R.string.preset_warmup_desc
+    SeedData.MAX_TEST_TWO -> R.string.preset_max_test_two_desc
     SeedData.MAX_HOLDS -> R.string.preset_max_holds_desc
     SeedData.STRENGTH -> R.string.preset_strength_desc
+    SeedData.STRENGTH_TWO -> R.string.preset_strength_two_desc
     SeedData.INTERMITTENT -> R.string.preset_intermittent_desc
     SeedData.ENDURANCE -> R.string.preset_endurance_desc
     SeedData.LIGHT -> R.string.preset_light_desc

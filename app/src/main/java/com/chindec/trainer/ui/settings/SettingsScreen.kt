@@ -3,11 +3,14 @@ package com.chindec.trainer.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +68,7 @@ import com.chindec.trainer.ui.components.parseNum
 import com.chindec.trainer.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(container: AppContainer) {
     val settings by container.settings.settings.collectAsStateWithLifecycle()
@@ -84,7 +89,7 @@ fun SettingsScreen(container: AppContainer) {
 
     ScreenScaffold(title = stringResource(R.string.tab_settings)) { pad ->
         LazyColumn(
-            Modifier.padding(pad).fillMaxSize(),
+            Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -295,6 +300,8 @@ private fun DecoderFields(cfg: DecoderConfig, update: ((DecoderConfig) -> Decode
             HexField(stringResource(R.string.dec_company_id), cfg.companyIdFilter, { v -> update { it.copy(companyIdFilter = v) } }, Modifier.weight(1f))
         }
         var name by remember { mutableStateOf(cfg.deviceNameFilter) }
+        // Follow outside changes (Reset) without fighting the user's typing.
+        LaunchedEffect(cfg.deviceNameFilter) { if (name.trim() != cfg.deviceNameFilter) name = cfg.deviceNameFilter }
         OutlinedTextField(
             value = name,
             onValueChange = { t -> name = t; update { it.copy(deviceNameFilter = t.trim()) } },
@@ -317,6 +324,10 @@ private fun DecoderFields(cfg: DecoderConfig, update: ((DecoderConfig) -> Decode
 @Composable
 private fun HexField(label: String, value: Int?, onValue: (Int?) -> Unit, modifier: Modifier = Modifier) {
     var text by remember { mutableStateOf(value?.let { "%04X".format(it) } ?: "") }
+    LaunchedEffect(value) {
+        val shown = if (text.isEmpty()) null else text.toIntOrNull(16)
+        if (shown != value) text = value?.let { "%04X".format(it) } ?: ""
+    }
     OutlinedTextField(
         value = text,
         onValueChange = { t ->

@@ -94,6 +94,13 @@ abstract class RoutineDao {
     @Query("DELETE FROM routine_steps WHERE routineId = :routineId")
     abstract suspend fun deleteSteps(routineId: Long)
 
+    /** Deletes a routine and its steps (not relying on the foreign-key cascade being enabled). */
+    @Transaction
+    open suspend fun deleteWithSteps(id: Long) {
+        deleteSteps(id)
+        delete(id)
+    }
+
     @Transaction
     open suspend fun save(routine: RoutineEntity, steps: List<RoutineStepEntity>): Long {
         val id = if (routine.id == 0L) insert(routine) else routine.id.also { update(routine) }

@@ -5,12 +5,15 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,6 +29,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,6 +92,7 @@ class RunnerActions(
     val onSave: (Freshness?, PainStatus?, String) -> Unit = { _, _, _ -> },
     val onDiscard: () -> Unit = {},
     val onLoad: (Double) -> Unit = {},
+    val onWarmup: (Boolean) -> Unit = {},
     val onTestGrip: (Long) -> Unit = {},
     val onBack: () -> Unit = {},
 )
@@ -116,6 +121,7 @@ fun RunnerScreen(container: AppContainer, routineId: Long?, testGripId: Long?, o
             onSave = vm::save,
             onDiscard = vm::discard,
             onLoad = vm::setLoadFactor,
+            onWarmup = vm::setWarmup,
             onTestGrip = { nav.testGrip(it) },
             onBack = { if (needsConfirm) confirmExit = true else onClose() },
         ),
@@ -171,6 +177,7 @@ fun zoneColor(rep: PlannedRep, kg: Double?): Color {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RunnerContent(state: RunnerState, liveKg: Double?, link: LinkState, actions: RunnerActions) {
     val base = MaterialTheme.colorScheme.background
@@ -186,7 +193,7 @@ fun RunnerContent(state: RunnerState, liveKg: Double?, link: LinkState, actions:
         showProfile = state.phase == RunPhase.SETUP,
         containerColor = bg,
     ) { pad ->
-        Box(Modifier.padding(pad).fillMaxSize()) {
+        Box(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
             when {
                 state.loading -> Unit
                 state.notFound -> EmptyNote(stringResource(R.string.routine_not_found))
@@ -232,6 +239,7 @@ private fun RunnerSetup(state: RunnerState, link: LinkState, actions: RunnerActi
                 onAction = { actions.onTestGrip(m.gripId) },
             )
         }
+        if (state.warmupAvailable) item { WarmupToggle(state, actions) }
         item { PlanPreview(state.reps) }
         if (!state.isTestOnly) {
             item {
@@ -258,6 +266,24 @@ private fun RunnerSetup(state: RunnerState, link: LinkState, actions: RunnerActi
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.action_start), style = MaterialTheme.typography.titleMedium)
             }
+        }
+    }
+}
+
+@Composable
+private fun WarmupToggle(state: RunnerState, actions: RunnerActions) {
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(R.string.warmup_toggle), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    stringResource(R.string.warmup_toggle_hint, state.warmupPulls, (state.warmupSec + 59) / 60),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = state.includeWarmup, onCheckedChange = actions.onWarmup)
         }
     }
 }
@@ -510,8 +536,11 @@ fun inZoneColor(pct: Double): Color = when {
 private fun RunnerSummary(state: RunnerState, actions: RunnerActions) {
     val checkIn = remember { CheckInState() }
     val done = state.results.filter { !it.skipped }
+    // Session results leave the warm-up out unless that is all there was.
+    val main = done.filter { it.rep.setType != SetType.WARMUP }.ifEmpty { done }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        // The notes field sits at the bottom: keep it above the keyboard.
+        Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -521,7 +550,7 @@ private fun RunnerSummary(state: RunnerState, actions: RunnerActions) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile(stringResource(R.string.duration), fmtClock(state.elapsedSec), Modifier.weight(1f))
                     StatTile(stringResource(R.string.pulls), "${done.size}/${state.reps.size}", Modifier.weight(1f))
-                    val zone = done.mapNotNull { it.timeInZonePct }
+                    val zone = main.mapNotNull { it.timeInZonePct }
                     if (zone.isNotEmpty()) {
                         StatTile(stringResource(R.string.in_zone), fmt(zone.average(), 0), Modifier.weight(1f), unit = "%", color = inZoneColor(zone.average()))
                     }
@@ -537,7 +566,7 @@ private fun RunnerSummary(state: RunnerState, actions: RunnerActions) {
         }
         val tests = done.filter { it.rep.isMaxEffort }
         if (tests.isNotEmpty()) item { NewMaxPanel(tests) }
-        item { ResultsByGrip(done) }
+        item { ResultsByGrip(main) }
         item {
             Panel(title = stringResource(R.string.checkin_title)) { CheckInFields(checkIn) }
         }

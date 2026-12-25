@@ -41,7 +41,7 @@ class TrainingRepository(private val db: AppDatabase) {
     suspend fun routine(id: Long): RoutineEntity? = routineDao.get(id)
     suspend fun steps(routineId: Long): List<RoutineStepEntity> = routineDao.steps(routineId)
     suspend fun saveRoutine(r: RoutineEntity, steps: List<RoutineStepEntity>): Long = routineDao.save(r, steps)
-    suspend fun deleteRoutine(id: Long) = routineDao.delete(id)
+    suspend fun deleteRoutine(id: Long) = routineDao.deleteWithSteps(id)
 
     /** Copies a routine (typically a read-only preset) into a new editable one. */
     suspend fun duplicateRoutine(id: Long, name: String, description: String): Long? {
@@ -81,20 +81,31 @@ class TrainingRepository(private val db: AppDatabase) {
         if (profileDao.count() == 0) profileDao.insert(ProfileEntity(name = defaultName, bodyWeightKg = 70.0)) else null
 
     /**
-     * Inserts missing built-in grips and routines and keeps preset routines identical to their
-     * definition in [SeedData]. The v1 default template is removed when untouched, or kept as a
-     * normal (editable) routine when the user had changed it.
+     * Inserts missing built-in grips and routines and keeps presets identical to their definition
+     * in [SeedData] (a grip's on/off switch is the user's and is left alone). Preset routines that
+     * are no longer defined are removed: presets are never edited in place, and saved sessions keep
+     * their own copy of the routine name. The v1 default template is removed when untouched, or
+     * kept as a normal (editable) routine when the user had changed it.
      */
     suspend fun syncPresets() = db.withTransaction {
         for (g in SeedData.grips) {
-            if (gripDao.byPresetKey(g.presetKey!!) == null) gripDao.insert(g)
+            val existing = gripDao.byPresetKey(g.presetKey!!)
+            when {
+                existing == null -> gripDao.insert(g)
+                existing.isPreset && existing.copy(id = 0, archived = false) != g ->
+                    gripDao.update(g.copy(id = existing.id, archived = existing.archived))
+            }
         }
         val gripIds = gripDao.getAll().mapNotNull { g -> g.presetKey?.let { it to g.id } }.toMap()
+
+        for (r in routineDao.getAll().filter { it.isPreset && it.presetKey != null && SeedData.preset(it.presetKey) == null }) {
+            routineDao.deleteWithSteps(r.id)
+        }
 
         for (r in routineDao.getAll().filter { it.isPreset && it.presetKey == null }) {
             val legacy = SeedData.legacyV1Steps(gripIds)
             if (legacy != null && sameSteps(routineDao.steps(r.id), legacy)) {
-                routineDao.delete(r.id)
+                routineDao.deleteWithSteps(r.id)
             } else {
                 routineDao.update(r.copy(isPreset = false))
             }

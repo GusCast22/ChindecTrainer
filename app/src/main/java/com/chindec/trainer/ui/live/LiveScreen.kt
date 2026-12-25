@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chindec.trainer.AppContainer
@@ -86,6 +87,10 @@ fun LiveScreen(container: AppContainer) {
     val baselines by container.baselines.collectAsStateWithLifecycle()
     val profile by container.activeProfile.collectAsStateWithLifecycle()
     KeepScreenOn()
+    LifecycleStartEffect(vm) {
+        vm.setActive(true)
+        onStopOrDispose { vm.setActive(false) }
+    }
     LiveContent(
         state = state,
         liveKg = liveKg,

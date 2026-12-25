@@ -11,7 +11,12 @@ Force is read **passively from BLE advertising packets**, so there's no pairing 
 
 Every push to `main` runs GitHub Actions (**Actions → Android CI → latest run → Artifacts →
 `app-debug`**). Unzip it and install `app-debug.apk` on the phone (allow "Install unknown apps" for
-your browser or file manager). Updating from 1.x keeps your profiles and history.
+your browser or file manager). Updating from 1.x or 2.x keeps your profiles, maxes and history.
+
+**Upgrading to 2.1:** the default grips changed (see [Grips](#grips)). *Open hand* is no longer a
+built-in grip: it is switched off, with its maxes and history kept (switch it back on in
+Settings → Grips). The separate *Specific warm-up* routine is gone: every routine now offers a
+built-in warm-up on its plan screen.
 
 The same run also uploads **`screenshots`**: every main screen rendered with sample data, in
 English and Spanish.
@@ -20,35 +25,65 @@ English and Spanish.
 
 1. **Users.** Tap the name chip in the top bar to switch user or add one. Each user has their own
    body weight, maxes and history.
-2. **Warm up**, then **test your max**: on *Train*, tap **Max test** (all three grips) or **Test**
-   next to one grip. The test is 2 all-out 5 s pulls per hand, about 2 min apart with the same hand.
-   You can also just pull on the *Live* tab: pulls are detected automatically and you tap the hand
-   you used.
+2. **Test your max**: on *Train*, tap **Test main grips** (half crimp, full crimp, 3-finger drag),
+   **Test 2 fingers** (the four two-finger grips) or **Test** next to one grip. The test is 2 all-out
+   5 s pulls per hand, about 2 min apart with the same hand, after the built-in warm-up. You can
+   also just pull on the *Live* tab: pulls are detected automatically and you tap the hand you used.
 3. The **best pull of your latest test** for each **grip × hand** becomes that hand's max. Every
    routine's targets are **scaled to each hand's own max**, so both hands train at the same relative
    intensity. Retest whenever you like (the app suggests it after 4 weeks). New maxes apply at once.
 4. **Train.** Pick a routine, check the plan (kg targets for each hand), optionally run it at 90 or
-   95%, and start. The runner guides countdown → ramp → hold → rest with a live gauge, a target
+   95%, and start. Routines work without a max too (the gauge then shows force only), and the plan
+   tells you which grips still need a test. The runner guides countdown → ramp → hold → rest with a live gauge, a target
    zone, beeps, vibration and **voice cues** (hand, grip and target).
 5. **Check in** at the end (fresh/fatigued, pain traffic light, notes) and save.
 
 **Asymmetry:** when one hand is more than **10%** weaker on a grip, the app flags it, starts each
 set with the weaker hand, and can add one extra set for it (Settings → Training).
 
+## Grips
+
+All on a 20 mm edge, each with its own max per hand:
+
+| Grip | Spanish |
+|---|---|
+| Half crimp (4 fingers) | Semiarqueo (4 dedos) |
+| Full crimp | Arqueo completo |
+| 3-finger drag | Tridedo extensión |
+| 2-finger open · index–middle | Bidedo extensión · índice–corazón |
+| 2-finger open · middle–ring | Bidedo extensión · corazón–anular |
+| 2-finger crimp · index–middle | Bidedo arqueo · índice–corazón |
+| 2-finger crimp · middle–ring | Bidedo arqueo · corazón–anular |
+
+Add your own in Settings → Grips. Switching a grip off hides it and makes the built-in routines skip
+it (custom routines keep what you chose).
+
 ## Built-in routines
 
-All training presets assume you **did the specific warm-up first**. Customize any preset by
-tapping ✎: the app saves a copy and leaves the original intact.
+Customize any preset by tapping ✎: the app saves a copy and leaves the original intact.
 
 | Routine | Protocol (per hand) | Purpose |
 |---|---|---|
-| **Specific warm-up** | 3 × 5 s per grip at 40 → 60 → 80% | Before any test or session (after 5–10 min of general warm-up) |
-| **Max strength test** | 2 × 5 s all-out per grip, ~2 min apart with the same hand | Sets the maxes everything scales to |
-| **Max holds 10 s** | Half crimp 6 × 10 s at 85–90%, ~2 min apart | Max finger strength |
-| **Strength 80–85% · 3 grips** | 7 s pulls: half crimp 4, open hand 3, 3-finger drag 3 (75–85%) | Strength across grips |
+| **Max test · main grips** | 2 × 5 s all-out on half crimp, full crimp and 3-finger drag, ~2 min apart with the same hand | Sets the maxes everything scales to |
+| **Max test · two fingers** | The same on the four two-finger grips | Maxes for the two-finger work |
+| **Max holds 10 s** | 10 s at 85–90%: half crimp × 4, then full crimp × 2 at 80–85%, ~2 min apart | Max finger strength |
+| **Strength · 3 grips** | 7 s pulls: half crimp 3 × 80–85%, full crimp 2 × 75–80%, 3-finger drag 3 × 75–85% | Strength across grips |
+| **Two-finger strength** | 7 s pulls, 2 per grip: open 70–80%, crimp 65–75%, both finger pairs | Pocket strength, low volume |
 | **Intermittent 80% (10:6)** | Half crimp 3 sets × 6 reps of 10 s on / 6 s off at 75–85% | Strength and strength-endurance |
-| **Endurance 60% (10:6)** | 12 reps of 10 s on / 6 s off at 55–65%, half crimp + open hand | Finger endurance |
-| **Light holds 40% (10:20)** | 3 reps of 10 s on / 20 s off at 35–45% per grip | Easy days, at least 6 h away from hard sessions |
+| **Endurance 60% (10:6)** | 12 reps of 10 s on / 6 s off at 55–65%, half crimp + 3-finger drag | Finger endurance |
+| **Light holds 40% (10:20)** | 10 s at 35–45%, hands alternating (~10 s on / 20 s off each): 6 on half crimp and 3-finger drag, 2 on each two-finger grip | Easy days, at least 6 h away from hard sessions |
+
+**Less volume for crimps and two fingers.** Crimped and two-finger positions load the finger
+pulleys far more than half crimp or an open drag, and two-finger pockets are a classic cause of
+lumbrical injuries. So full crimp gets 2 sets instead of 3–4, and every two-finger grip gets
+2 pulls per hand at 5–15% lower intensity (as in Gilmore et al., where two-finger grips get 2 hangs
+against 6). Percentages are of each grip's own max, so run **Test 2 fingers** before the
+two-finger work. Build up slowly and skip two-finger days when the fingers feel tweaky.
+
+**Built-in warm-up.** The plan screen has a **Warm-up** switch, on by default (off for Light holds,
+which is a warm-up in itself). It adds 3 × 5 s pulls per grip and hand at 40 → 60 → 80% of max
+(2 × 5 s at 50 → 70% on two-finger grips), then a 1 min break before the session. Without a max it
+asks for ~40 / 60 / 80% effort. Do 5–10 min of general warm-up first (easy climbing, bands).
 
 The protocols adapt published two-hand hangboard studies to one-hand pulls on a 20 mm edge. The
 hands alternate, so the rest between pulls with the *same* hand matches the studies:
@@ -64,6 +99,19 @@ hands alternate, so the rest between pulls with the *same* hand matches the stud
   strength in rock climbers.* Sports Med Open 2024;10:125 (Max Hangs: 6 × 10 s at 85–95%, 2 min
   rest; Abrahangs: ~40% of max, 10 s on / 20 s off).
   [doi:10.1186/s40798-024-00793-7](https://doi.org/10.1186/s40798-024-00793-7)
+
+Why crimps and two-finger grips get less volume:
+
+* Schweizer A. *Biomechanical properties of the crimp grip position in rock climbers.* J Biomech
+  2001;34(2):217–223. [doi:10.1016/s0021-9290(00)00184-6](https://doi.org/10.1016/s0021-9290(00)00184-6)
+* Vigouroux L, Quaine F, Labarre-Vila A, Moutet F. *Estimation of finger muscle tendon tensions and
+  pulley forces during specific sport-climbing grip techniques.* J Biomech 2006;39(14):2583–2592.
+  [doi:10.1016/j.jbiomech.2005.08.027](https://doi.org/10.1016/j.jbiomech.2005.08.027)
+* Vigouroux L, Quaine F, Paclet F, Colloud F, Moutet F. *Middle and ring fingers are more exposed to
+  pulley rupture than index and little during sport-climbing.* Clin Biomech 2008;23(5):562–570.
+  [doi:10.1016/j.clinbiomech.2007.12.009](https://doi.org/10.1016/j.clinbiomech.2007.12.009)
+* Schweizer A. *Lumbrical tears in rock climbers.* J Hand Surg Br 2003;28(2):187–189.
+  [doi:10.1016/s0266-7681(02)00250-4](https://doi.org/10.1016/s0266-7681(02)00250-4)
 
 ## Phone setup
 
@@ -128,12 +176,13 @@ app/src/main/java/com/chindec/trainer/
               (device match, decode, spike filter, trace, link state), CuePlayer (beeps, vibration, TTS)
   domain/     ForceDecoder, AdParser, ForceAnalysis, PullDetector, StrengthMath, Baselines,
               RoutinePlanner, Protocols, CsvExporter (pure Kotlin, unit-tested)
-  data/       Room entities/DAOs/AppDatabase (+ v1→v2 migration), SeedData (presets), TrainingRepository,
+  data/       Room entities/DAOs/AppDatabase (+ v1→v2→v3 migrations), SeedData (presets), TrainingRepository,
               SettingsRepository (DataStore)
   ui/         Compose: train (home, runner, editor), live, progress, settings (+ inspector), theme
 app/src/main/res/values(-es)/strings.xml   English / Spanish
-app/src/test/  JUnit: decoding, analysis, pull detection, baselines, planner, presets, CSV;
-               Robolectric: database migration; Roborazzi: screenshots
+app/src/test/  JUnit: decoding, analysis, pull detection, baselines, planner, warm-up, presets, CSV;
+               Robolectric: database migrations, every routine run end to end (EN + ES),
+               string resources; Roborazzi: screenshots
 .github/workflows/android-build.yml   JDK 17, assembleDebug, unit + screenshot tests, artifacts
 ```
 

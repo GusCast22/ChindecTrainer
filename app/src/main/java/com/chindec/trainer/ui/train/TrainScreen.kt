@@ -78,10 +78,13 @@ fun summarize(
     steps: List<RoutineStepEntity>,
     baselines: BaselineSet,
     countdownSec: Int,
+    /** Grips switched on in Settings; built-in routines skip the others. Null: keep all. */
+    activeGripIds: Set<Long>? = null,
 ): List<RoutineSummary> {
     val byRoutine = steps.groupBy { it.routineId }
     return routines.map { r ->
-        val st = byRoutine[r.id].orEmpty()
+        val all = byRoutine[r.id].orEmpty()
+        val st = if (r.isPreset && activeGripIds != null) all.filter { it.gripId in activeGripIds } else all
         val reps = RoutinePlanner.build(st.map { it.toSpec("") }, baselines.maxes)
         // Intensity range of the main work (warm-up only when there is nothing else; max tests excluded).
         val notTest = st.filter { it.setType != SetType.TEST.name }
@@ -105,7 +108,7 @@ fun summarize(
 class TrainActions(
     val onTestGrip: (GripEntity) -> Unit = {},
     val onTestAll: () -> Unit = {},
-    val onWarmup: () -> Unit = {},
+    val onTestTwoFingers: () -> Unit = {},
     val onRun: (RoutineEntity) -> Unit = {},
     val onEdit: (RoutineEntity) -> Unit = {},
     val onNew: () -> Unit = {},
@@ -123,8 +126,8 @@ fun TrainScreen(container: AppContainer) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rows = remember(grips, baselines, profile) { StrengthSummary.rows(grips, baselines, profile?.bodyWeightKg ?: 0.0) }
-    val summaries = remember(routines, steps, baselines, settings.countdownSec) {
-        summarize(routines, steps, baselines, settings.countdownSec)
+    val summaries = remember(routines, steps, baselines, settings.countdownSec, grips) {
+        summarize(routines, steps, baselines, settings.countdownSec, grips.map { it.id }.toSet())
     }
     fun runPreset(key: String) {
         routines.firstOrNull { it.presetKey == key }?.let { nav.runRoutine(it.id) }
@@ -137,7 +140,7 @@ fun TrainScreen(container: AppContainer) {
         actions = TrainActions(
             onTestGrip = { nav.testGrip(it.id) },
             onTestAll = { runPreset(SeedData.MAX_TEST) },
-            onWarmup = { runPreset(SeedData.WARMUP) },
+            onTestTwoFingers = { runPreset(SeedData.MAX_TEST_TWO) },
             onRun = { nav.runRoutine(it.id) },
             onEdit = { r ->
                 if (r.isPreset) {
@@ -181,7 +184,7 @@ fun TrainContent(
                     nowMs = nowMs,
                     onTestGrip = actions.onTestGrip,
                     onTestAll = actions.onTestAll,
-                    onWarmup = actions.onWarmup,
+                    onTestTwoFingers = if (rows.any { it.grip.fingers <= 2 }) actions.onTestTwoFingers else null,
                 )
             }
             item { SectionHeader(stringResource(R.string.builtin_routines)) }

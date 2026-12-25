@@ -1,6 +1,7 @@
 package com.chindec.trainer.ble
 
 import android.os.SystemClock
+import androidx.annotation.VisibleForTesting
 import com.chindec.trainer.data.SettingsRepository
 import com.chindec.trainer.domain.DecodeResult
 import com.chindec.trainer.domain.DecoderConfig
@@ -81,7 +82,9 @@ class ForceRepository(
 
     @Volatile private var lockedAddress: String? = null
     @Volatile private var lastSelected: String? = null
+    @Volatile private var lastFilter: String? = null
     @Volatile private var lastMatchedAt = 0L
+    @Volatile private var lastAcceptedAt = 0L
     @Volatile private var lastRejectReason: RejectReason? = null
     @Volatile private var lastRejectValue: Double? = null
     @Volatile private var lastDevice: RawPacket? = null
@@ -96,6 +99,13 @@ class ForceRepository(
         }
     }
 
+    /** Test hook: feeds a decoded sample as if it had come from the scale. */
+    @VisibleForTesting
+    internal fun emitForTest(sample: ForceSample) {
+        _liveKg.value = sample.kg
+        _samples.tryEmit(sample)
+    }
+
     /** Zero the scale at the current gross reading. */
     fun tare() {
         val gross = _grossKg.value ?: return
@@ -107,11 +117,18 @@ class ForceRepository(
         scope.launch { settings.update { it.copy(decoder = it.decoder.copy(tareKg = 0.0)) } }
     }
 
-    private fun matches(p: RawPacket, cfg: DecoderConfig, selected: String?): Boolean {
+    private fun matches(p: RawPacket, cfg: DecoderConfig, selected: String?, now: Long): Boolean {
         if (!selected.isNullOrBlank()) return p.address == selected
-        if (p.address == lockedAddress) return true
+        val locked = lockedAddress
+        if (locked != null) {
+            if (p.address == locked) return true
+            // Stay with the scale found first while it keeps advertising: a second scale with the
+            // same name nearby (gym, shared board) would otherwise mix its readings into ours.
+            if (now - lastMatchedAt <= STALE_MS) return false
+        }
         val filter = cfg.deviceNameFilter.trim()
         if (filter.isNotEmpty() && p.name != null && p.name.contains(filter, ignoreCase = true)) {
+            if (locked != null) spikeFilter.reset()
             lockedAddress = p.address
             return true
         }
@@ -121,15 +138,16 @@ class ForceRepository(
     private fun onPacket(p: RawPacket) {
         val s = settings.settings.value
         val cfg = s.decoder
-        if (s.selectedDeviceAddress != lastSelected) {
+        val now = SystemClock.elapsedRealtime()
+        if (s.selectedDeviceAddress != lastSelected || cfg.deviceNameFilter != lastFilter) {
             lastSelected = s.selectedDeviceAddress
+            lastFilter = cfg.deviceNameFilter
             lockedAddress = null
             lastMatchedAt = 0L
             spikeFilter.reset()
         }
-        if (!matches(p, cfg, s.selectedDeviceAddress)) return
+        if (!matches(p, cfg, s.selectedDeviceAddress, now)) return
 
-        val now = SystemClock.elapsedRealtime()
         lastMatchedAt = now
         lastDevice = p
         synchronized(packetTimes) {
@@ -159,6 +177,7 @@ class ForceRepository(
                     return
                 }
                 lastRejectReason = null
+                lastAcceptedAt = now
                 val sample = ForceSample(p.timestampMs, decode.netKg)
                 _grossKg.value = decode.grossKg
                 _liveKg.value = decode.netKg
@@ -208,7 +227,8 @@ class ForceRepository(
                 }
             }
         }
-        if (status != LinkStatus.RECEIVING) {
+        // No reading rather than a frozen one when the scale is gone or only sends packets we reject.
+        if (status != LinkStatus.RECEIVING || now - lastAcceptedAt > STALE_MS) {
             _liveKg.value = null
         }
         val dev = lastDevice

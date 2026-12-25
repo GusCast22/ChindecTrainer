@@ -1,5 +1,6 @@
 package com.chindec.trainer.ui.components
 
+import android.view.View
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.chindec.trainer.domain.Hand
 import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.theme.NumeralFamily
+import java.util.WeakHashMap
 
 /** Card-like container used across screens. */
 @Composable
@@ -277,6 +279,8 @@ fun NumberField(
         onValueChange = { t -> text = t; parseNum(t)?.let(onValue) },
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         suffix = suffix?.let { s -> { Text(s) } },
+        // Text that is not applied (not a number) is flagged instead of silently ignored.
+        isError = parseNum(text) == null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
@@ -301,6 +305,7 @@ fun OptionalNumberField(
         },
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         suffix = suffix?.let { s -> { Text(s) } },
+        isError = text.isNotBlank() && parseNum(text) == null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier,
@@ -327,6 +332,7 @@ fun IntField(
         },
         label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         suffix = suffix?.let { s -> { Text(s) } },
+        isError = text.toIntOrNull()?.let { it !in min..max } ?: true,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         modifier = modifier,
@@ -355,13 +361,29 @@ fun LabeledSwitch(
     }
 }
 
-/** Keeps the display on while this composable is shown (training / live screens). */
+/** How many shown screens currently want each window kept on (main thread only). */
+private val screenOnHolders = WeakHashMap<View, Int>()
+
+/**
+ * Keeps the display on while this composable is shown (training / live screens). Counted, because
+ * during a screen change both screens are briefly composed: the one leaving must not switch the
+ * display off under the one arriving (e.g. a routine opening a max test).
+ */
 @Composable
 fun KeepScreenOn() {
     val view = LocalView.current
     DisposableEffect(view) {
+        screenOnHolders[view] = (screenOnHolders[view] ?: 0) + 1
         view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
+        onDispose {
+            val left = (screenOnHolders[view] ?: 1) - 1
+            if (left > 0) {
+                screenOnHolders[view] = left
+            } else {
+                screenOnHolders.remove(view)
+                view.keepScreenOn = false
+            }
+        }
     }
 }
 

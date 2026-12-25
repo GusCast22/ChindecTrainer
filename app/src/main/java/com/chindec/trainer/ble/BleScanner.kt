@@ -188,6 +188,9 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
             .setNumOfMatches(ScanSettings.MATCH_NUM_MAX_ADVERTISEMENT)
             .setReportDelay(0L)
             .build()
+        // After Bluetooth was switched off and on, the stack may still hold the old registration of
+        // this callback (we never got to stop it); starting again would fail with ALREADY_STARTED.
+        runCatching { scanner.stopScan(callback) }
         try {
             scanner.startScan(null, settings, callback)
             scanning = true

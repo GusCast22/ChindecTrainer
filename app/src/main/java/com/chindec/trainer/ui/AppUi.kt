@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -70,6 +71,17 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
     restoreState = true
 }
 
+/** Opens a screen once, even on a double tap. */
+private fun NavHostController.open(route: String) = navigate(route) { launchSingleTop = true }
+
+/**
+ * Closes [entry] only while it is still the current screen: a double tap on back, or a save that
+ * finishes after the user already left, must not pop the screen underneath (or leave none at all).
+ */
+private fun NavHostController.close(entry: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == entry.id && previousBackStackEntry != null) popBackStack()
+}
+
 @Composable
 fun ChindecAppUi(container: AppContainer) {
     val nav = rememberNavController()
@@ -85,13 +97,13 @@ fun ChindecAppUi(container: AppContainer) {
 
     val actions = remember(nav) {
         NavActions(
-            back = { nav.popBackStack() },
-            openInspector = { if (nav.currentDestination?.route != Routes.INSPECTOR) nav.navigate(Routes.INSPECTOR) },
+            back = { nav.currentBackStackEntry?.let { nav.close(it) } },
+            openInspector = { nav.open(Routes.INSPECTOR) },
             openSettings = { nav.navigateTab(Routes.SETTINGS) },
-            runRoutine = { id -> nav.navigate("run/$id") },
-            testGrip = { id -> nav.navigate("test/$id") },
-            editRoutine = { id -> nav.navigate("routine/$id") },
-            newRoutine = { nav.navigate("routine/0") },
+            runRoutine = { id -> nav.open("run/$id") },
+            testGrip = { id -> nav.open("test/$id") },
+            editRoutine = { id -> nav.open("routine/$id") },
+            newRoutine = { nav.open("routine/0") },
             selectProfile = { id -> scope.launch { container.settings.update { it.copy(activeProfileId = id) } } },
         )
     }
@@ -124,15 +136,15 @@ fun ChindecAppUi(container: AppContainer) {
                 composable(Routes.LIVE) { LiveScreen(container) }
                 composable(Routes.PROGRESS) { ProgressScreen(container) }
                 composable(Routes.SETTINGS) { SettingsScreen(container) }
-                composable(Routes.INSPECTOR) { InspectorScreen(container, onBack = { nav.popBackStack() }) }
+                composable(Routes.INSPECTOR) { entry -> InspectorScreen(container, onBack = { nav.close(entry) }) }
                 composable(Routes.ROUTINE, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                    RoutineEditorScreen(container, entry.arguments?.getLong("id") ?: 0L, onBack = { nav.popBackStack() })
+                    RoutineEditorScreen(container, entry.arguments?.getLong("id") ?: 0L, onBack = { nav.close(entry) })
                 }
                 composable(Routes.RUN, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                    RunnerScreen(container, entry.arguments?.getLong("id"), null, onClose = { nav.popBackStack() })
+                    RunnerScreen(container, entry.arguments?.getLong("id"), null, onClose = { nav.close(entry) })
                 }
                 composable(Routes.TEST, arguments = listOf(navArgument("gripId") { type = NavType.LongType })) { entry ->
-                    RunnerScreen(container, null, entry.arguments?.getLong("gripId"), onClose = { nav.popBackStack() })
+                    RunnerScreen(container, null, entry.arguments?.getLong("gripId"), onClose = { nav.close(entry) })
                 }
             }
         }

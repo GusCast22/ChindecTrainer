@@ -55,6 +55,15 @@ data class PlannedRep(
 object RoutinePlanner {
     const val PROGRESSION_HALF_ZONE_PCT = 2.5
 
+    /** Target zone (% of max) of set [set]: the step's progression (the last value repeats) or its fixed zone. */
+    fun zonePct(step: StepSpec, set: Int): Pair<Double, Double> =
+        if (step.progressionPct.isNotEmpty()) {
+            val p = step.progressionPct[(set - 1).coerceIn(0, step.progressionPct.size - 1)]
+            (p - PROGRESSION_HALF_ZONE_PCT) to (p + PROGRESSION_HALF_ZONE_PCT)
+        } else {
+            step.targetPctLow to step.targetPctHigh
+        }
+
     fun parseProgression(text: String): List<Double> =
         text.split(',', ';', '/', ' ').mapNotNull { it.trim().replace("%", "").toDoubleOrNull() }.filter { it > 0 }
 
@@ -120,12 +129,7 @@ object RoutinePlanner {
             val hands = handOrder(step.handSequence, step.gripId, maxes)
             val sets = step.sets.coerceAtLeast(1)
             for (set in 1..sets) {
-                val (low, high) = if (step.progressionPct.isNotEmpty()) {
-                    val p = step.progressionPct[minOf(set - 1, step.progressionPct.size - 1)]
-                    (p - PROGRESSION_HALF_ZONE_PCT) to (p + PROGRESSION_HALF_ZONE_PCT)
-                } else {
-                    step.targetPctLow to step.targetPctHigh
-                }
+                val (low, high) = zonePct(step, set)
                 hands.forEachIndexed { i, hand ->
                     val rest = if (i < hands.lastIndex) step.switchSec else step.restSec
                     addSet(stepIndex, step, step.setType, set, sets, hand, low, high, rest)
@@ -136,7 +140,9 @@ object RoutinePlanner {
                 val r = maxes[step.gripId to Hand.RIGHT]
                 val asym = if (l != null && r != null) StrengthMath.asymmetry(l, r) else null
                 if (asym != null && asym.flagged && asym.weaker != null) {
-                    addSet(stepIndex, step, SetType.EXTRA, sets + 1, sets + 1, asym.weaker, step.targetPctLow, step.targetPctHigh, step.restSec)
+                    // Same zone as the step's last set (a progression keeps its top value).
+                    val (low, high) = zonePct(step, sets + 1)
+                    addSet(stepIndex, step, SetType.EXTRA, sets + 1, sets + 1, asym.weaker, low, high, step.restSec)
                 }
             }
         }

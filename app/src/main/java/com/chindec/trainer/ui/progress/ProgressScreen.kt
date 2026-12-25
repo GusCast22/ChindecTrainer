@@ -1,5 +1,6 @@
 package com.chindec.trainer.ui.progress
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -80,6 +81,7 @@ import com.chindec.trainer.ui.components.painRes
 import com.chindec.trainer.ui.components.routineTitle
 import com.chindec.trainer.ui.components.setTypeRes
 import com.chindec.trainer.ui.theme.AppTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -115,6 +117,7 @@ fun ProgressScreen(container: AppContainer) {
                     val csv = vm.exportCsv()
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                            ?: error("no output stream for $uri")
                     }
                 }.isSuccess
                 Toast.makeText(context, if (ok) R.string.export_saved else R.string.export_failed, Toast.LENGTH_SHORT).show()
@@ -130,8 +133,26 @@ fun ProgressScreen(container: AppContainer) {
         routines = routines,
         actions = ProgressActions(
             onDeleteSession = vm::deleteSession,
-            onShareCsv = { scope.launch { shareCsv(context, vm.exportCsv()) } },
-            onSaveCsv = { saveLauncher.launch(exportFileName()) },
+            onShareCsv = {
+                scope.launch {
+                    try {
+                        shareCsv(context, vm.exportCsv())
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A full disk or an unreadable database must not take the app down.
+                        Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onSaveCsv = {
+                try {
+                    saveLauncher.launch(exportFileName())
+                } catch (e: ActivityNotFoundException) {
+                    // No document provider on this device: sharing still works.
+                    Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
+                }
+            },
         ),
     )
 }

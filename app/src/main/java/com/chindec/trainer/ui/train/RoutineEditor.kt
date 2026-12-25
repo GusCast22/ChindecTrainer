@@ -2,10 +2,13 @@ package com.chindec.trainer.ui.train
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -68,6 +71,8 @@ data class EditorState(
     val loaded: Boolean = false,
     val routine: RoutineEntity = RoutineEntity(name = ""),
     val steps: List<EditableStep> = emptyList(),
+    /** Set once Save/Delete is tapped, so a second tap cannot store the routine twice. */
+    val saving: Boolean = false,
 )
 
 class RoutineEditorViewModel(private val c: AppContainer, private val routineId: Long) : ViewModel() {
@@ -119,6 +124,8 @@ class RoutineEditorViewModel(private val c: AppContainer, private val routineId:
 
     fun save(defaultName: String, onDone: () -> Unit) {
         val st = _state.value
+        if (st.saving || !st.loaded) return
+        _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             // Built-in routines are never overwritten: saving one creates an editable copy.
             val r = if (st.routine.isPreset) RoutineEntity(name = st.routine.name, description = st.routine.description) else st.routine
@@ -128,6 +135,8 @@ class RoutineEditorViewModel(private val c: AppContainer, private val routineId:
     }
 
     fun delete(onDone: () -> Unit) {
+        if (_state.value.saving) return
+        _state.update { it.copy(saving = true) }
         val r = _state.value.routine
         viewModelScope.launch {
             if (r.id != 0L && !r.isPreset) c.repo.deleteRoutine(r.id)
@@ -136,6 +145,7 @@ class RoutineEditorViewModel(private val c: AppContainer, private val routineId:
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RoutineEditorScreen(container: AppContainer, routineId: Long, onBack: () -> Unit) {
     val vm: RoutineEditorViewModel = viewModel(key = "edit-$routineId") { RoutineEditorViewModel(container, routineId) }
@@ -153,13 +163,13 @@ fun RoutineEditorScreen(container: AppContainer, routineId: Long, onBack: () -> 
             if (st.routine.id != 0L && !st.routine.isPreset) {
                 IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.action_delete)) }
             }
-            TextButton(onClick = { vm.save(defaultName, onBack) }, enabled = st.loaded && st.steps.isNotEmpty()) {
+            TextButton(onClick = { vm.save(defaultName, onBack) }, enabled = st.loaded && st.steps.isNotEmpty() && !st.saving) {
                 Text(stringResource(R.string.action_save))
             }
         },
     ) { pad ->
         LazyColumn(
-            Modifier.padding(pad).fillMaxSize(),
+            Modifier.padding(pad).consumeWindowInsets(pad).imePadding().fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

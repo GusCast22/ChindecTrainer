@@ -19,7 +19,9 @@ import com.chindec.trainer.domain.PainStatus
 import com.chindec.trainer.domain.PlannedRep
 import com.chindec.trainer.domain.RoutinePlanner
 import com.chindec.trainer.domain.SessionType
+import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StepSpec
+import com.chindec.trainer.domain.WarmupProtocol
 import com.chindec.trainer.ui.components.fmt
 import com.chindec.trainer.ui.components.gripNameOf
 import com.chindec.trainer.ui.components.presetDescRes
@@ -29,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -75,10 +78,16 @@ data class RunnerState(
     val elapsedSec: Int = 0,
     val saving: Boolean = false,
     val finished: Boolean = false,
+    /** The built-in specific warm-up can be added (the routine has no warm-up of its own). */
+    val warmupAvailable: Boolean = false,
+    val includeWarmup: Boolean = false,
+    val warmupPulls: Int = 0,
+    val warmupSec: Int = 0,
 ) {
     val current: PlannedRep? get() = reps.getOrNull(index)
     val next: PlannedRep? get() = reps.getOrNull(index + 1)
-    val isTestOnly: Boolean get() = reps.isNotEmpty() && reps.all { it.isMaxEffort }
+    /** A max test (its warm-up aside). */
+    val isTestOnly: Boolean get() = reps.any { it.isMaxEffort } && reps.all { it.isMaxEffort || it.setType == SetType.WARMUP }
     val lastResult: RepResult? get() = results.lastOrNull()
     val running: Boolean get() = phase == RunPhase.COUNTDOWN || phase == RunPhase.RAMP || phase == RunPhase.HOLD || phase == RunPhase.REST
 
@@ -102,7 +111,9 @@ class RunnerViewModel(
     val state: StateFlow<RunnerState> = _state.asStateFlow()
 
     private var routine: RoutineEntity? = null
-    private var specs: List<StepSpec> = emptyList()
+    /** The routine's own steps; the warm-up is added in front when switched on. */
+    private var baseSpecs: List<StepSpec> = emptyList()
+    private var warmupSpecs: List<StepSpec> = emptyList()
     private var ticker: Job? = null
     private var phaseStartMs = 0L
     private var pausedAtMs = 0L
@@ -119,11 +130,18 @@ class RunnerViewModel(
         viewModelScope.launch { load() }
         viewModelScope.launch { c.force.samples.collect { onSample(it) } }
         viewModelScope.launch {
-            c.baselines.collect { if (_state.value.phase == RunPhase.SETUP && specs.isNotEmpty()) replan() }
+            // While setting up, follow the selected user (name, body weight) and their maxes:
+            // switching user re-scales the plan even when both have the same (or no) maxes.
+            combine(c.activeProfile, c.baselines) { p, b -> p to b }.collect {
+                if (_state.value.phase == RunPhase.SETUP && baseSpecs.isNotEmpty()) replan()
+            }
         }
     }
 
-    private fun str(@StringRes id: Int, vararg args: Any): String = c.app.getString(id, *args)
+    // getString(id, *args) always runs String.format, even with no args, so a literal "%" in a
+    // description ("85–90% of max") would throw. Only format when there is something to format.
+    private fun str(@StringRes id: Int, vararg args: Any): String =
+        if (args.isEmpty()) c.app.getString(id) else c.app.getString(id, *args)
 
     private suspend fun load() {
         val grips = c.repo.allGrips().associateBy { it.id }
@@ -134,7 +152,7 @@ class RunnerViewModel(
                 return
             }
             val name = c.app.gripNameOf(g)
-            specs = listOf(MaxTestProtocol.step(g.id, name))
+            baseSpecs = listOf(MaxTestProtocol.step(g.id, name))
             _state.update { it.copy(loading = false, title = str(R.string.max_test_title, name), description = str(R.string.max_test_desc)) }
         } else {
             val r = routineId?.let { c.repo.routine(it) }
@@ -143,9 +161,23 @@ class RunnerViewModel(
                 return
             }
             routine = r
-            specs = c.repo.steps(r.id).mapNotNull { s -> grips[s.gripId]?.let { g -> s.toSpec(c.app.gripNameOf(g)) } }
+            // Built-in routines skip grips switched off in Settings; custom ones keep what the user chose.
+            baseSpecs = c.repo.steps(r.id).mapNotNull { s ->
+                grips[s.gripId]?.takeIf { !r.isPreset || !it.archived }?.let { g -> s.toSpec(c.app.gripNameOf(g)) }
+            }
             val desc = presetDescRes(r.presetKey)?.let { str(it) } ?: r.description
             _state.update { it.copy(loading = false, title = c.app.routineTitleOf(r), description = desc) }
+        }
+        val canWarmUp = baseSpecs.isNotEmpty() && baseSpecs.none { it.setType == SetType.WARMUP }
+        warmupSpecs = if (canWarmUp) WarmupProtocol.steps(baseSpecs) { id -> grips[id]?.fingers } else emptyList()
+        val warmupReps = RoutinePlanner.build(warmupSpecs, emptyMap())
+        _state.update {
+            it.copy(
+                warmupAvailable = canWarmUp,
+                includeWarmup = canWarmUp && WarmupProtocol.recommended(baseSpecs),
+                warmupPulls = warmupReps.size,
+                warmupSec = RoutinePlanner.estimateDurationSec(warmupReps, countdownSec()) + WarmupProtocol.TRANSITION_SEC,
+            )
         }
         replan()
     }
@@ -153,8 +185,10 @@ class RunnerViewModel(
     private fun replan() {
         val s = c.settings.settings.value
         val profile = c.activeProfile.value
-        val reps = RoutinePlanner.build(specs, c.baselines.value.maxes, _state.value.loadFactor, s.extraWeakSet)
-        val missing = reps.filter { !it.isMaxEffort && it.maxKg == null }
+        val specs = if (_state.value.includeWarmup) warmupSpecs + baseSpecs else baseSpecs
+        val reps = WarmupProtocol.withTransition(RoutinePlanner.build(specs, c.baselines.value.maxes, _state.value.loadFactor, s.extraWeakSet))
+        // Grips whose work has nothing to scale to (warm-up pulls fall back to % effort and don't count).
+        val missing = reps.filter { !it.isMaxEffort && it.setType != SetType.WARMUP && it.maxKg == null }
             .groupBy { it.gripId }
             .map { (gid, list) -> GripMissing(gid, list.first().gripName, list.map { it.hand }.distinct().sortedBy { it.ordinal }) }
         _state.update {
@@ -166,6 +200,13 @@ class RunnerViewModel(
                 profileName = profile?.name ?: "",
             )
         }
+    }
+
+    fun setWarmup(on: Boolean) {
+        val st = _state.value
+        if (st.phase != RunPhase.SETUP || !st.warmupAvailable || st.includeWarmup == on) return
+        _state.update { it.copy(includeWarmup = on) }
+        replan()
     }
 
     fun setLoadFactor(f: Double) {

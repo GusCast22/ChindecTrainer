@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val actions = AppActions(
-            requestPermissions = { permissionLauncher.launch(BlePermissions.requested()) },
+            requestPermissions = this::requestScanPermissions,
             enableBluetooth = {
                 try {
                     enableBtLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
@@ -38,9 +38,7 @@ class MainActivity : ComponentActivity() {
                     safeStart(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                 }
             },
-            openAppSettings = {
-                safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-            },
+            openAppSettings = this::openAppSettings,
             openLocationSettings = { safeStart(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) },
         )
         setContent {
@@ -50,9 +48,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (savedInstanceState == null && !BlePermissions.hasRequired(this)) {
-            permissionLauncher.launch(BlePermissions.requested())
-        }
+        if (savedInstanceState == null && !BlePermissions.hasRequired(this)) askPermissions()
+    }
+
+    private val permissionPrefs by lazy { getSharedPreferences("permissions", MODE_PRIVATE) }
+
+    private fun askPermissions() {
+        permissionPrefs.edit().putBoolean(KEY_ASKED, true).apply()
+        permissionLauncher.launch(BlePermissions.requested())
+    }
+
+    /**
+     * The banner's "Grant": once the user has refused for good, Android no longer shows the
+     * dialog (the request returns at once), so open this app's settings page instead.
+     */
+    private fun requestScanPermissions() {
+        val missing = BlePermissions.missing(this)
+        val blocked = permissionPrefs.getBoolean(KEY_ASKED, false) && missing.isNotEmpty() &&
+            missing.none { shouldShowRequestPermissionRationale(it) }
+        if (blocked) openAppSettings() else askPermissions()
+    }
+
+    private fun openAppSettings() {
+        safeStart(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
     }
 
     private fun safeStart(intent: Intent) {
@@ -71,5 +89,9 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         container.scanner.stop()
         super.onStop()
+    }
+
+    private companion object {
+        const val KEY_ASKED = "asked_scan_permissions"
     }
 }

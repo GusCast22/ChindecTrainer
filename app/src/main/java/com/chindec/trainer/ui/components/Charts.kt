@@ -125,7 +125,7 @@ fun ForceChart(
                 drawCircle(color, 5.dp.toPx(), c)
                 drawCircle(peakColor, 2.dp.toPx(), c)
                 val layout = measurer.measure(fmt(p.kg, 1), peakStyle)
-                val lx = (c.x - layout.size.width / 2f).coerceIn(leftPad, size.width - layout.size.width)
+                val lx = (c.x - layout.size.width / 2f).coerceIn(leftPad, (size.width - layout.size.width).coerceAtLeast(leftPad))
                 drawText(layout, topLeft = Offset(lx, (c.y - layout.size.height - 4.dp.toPx()).coerceAtLeast(0f)))
             }
         }

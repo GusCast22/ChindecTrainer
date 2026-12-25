@@ -2,16 +2,18 @@
 <resources>
     <string name="about">About</string>
     <string name="about_disclaimer">Not medical advice. Stop if anything hurts and build up load gradually.</string>
-    <string name="about_evidence" formatted="false">Built-in routines adapt published hangboard studies to one-hand pulls on a 20 mm edge:\n• Devise et al. 2022, Front Sports Act Living 4:862782 (100 / 80 / 60% protocols, 10 s on : 6 s off)\n• López-Rivera &amp; González-Badillo 2019, J Hum Kinet 66:183–195 (max vs intermittent hangs)\n• Gilmore et al. 2024, Sports Med Open 10:125 (Max Hangs and Abrahangs)</string>
+    <string name="about_evidence" formatted="false">Built-in routines adapt published hangboard studies to one-hand pulls on a 20 mm edge:\n• Devise et al. 2022, Front Sports Act Living 4:862782 (100 / 80 / 60% protocols, 10 s on : 6 s off)\n• López-Rivera &amp; González-Badillo 2019, J Hum Kinet 66:183–195 (max vs intermittent hangs)\n• Gilmore et al. 2024, Sports Med Open 10:125 (Max Hangs and Abrahangs, with less two-finger volume)\n• Schweizer 2001, J Biomech 34:217–223; Vigouroux et al. 2006, J Biomech 39:2583–2592 and 2008, Clin Biomech 23:562–570 (pulley loads in crimp and two-finger grips)\n• Schweizer 2003, J Hand Surg Br 28:187–189 (lumbrical tears in pockets)</string>
     <string name="about_version">Version %1$s</string>
     <string name="action_add">Add</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_close">Close</string>
+    <string name="action_collapse">Collapse</string>
     <string name="action_customize">Customize a copy</string>
     <string name="action_delete">Delete</string>
     <string name="action_delete_session">Delete session</string>
     <string name="action_discard">Discard</string>
     <string name="action_edit">Edit</string>
+    <string name="action_expand">Expand</string>
     <string name="action_finish">Finish</string>
     <string name="action_finish_review">Finish &amp; review</string>
     <string name="action_finish_test">Finish test</string>
@@ -30,9 +32,9 @@
     <string name="action_start">Start</string>
     <string name="action_tare">Tare</string>
     <string name="action_test">Test</string>
-    <string name="action_test_all">Max test (all)</string>
+    <string name="action_test_main">Test main grips</string>
+    <string name="action_test_two">Test 2 fingers</string>
     <string name="action_turn_on">Turn on</string>
-    <string name="action_warmup">Warm-up</string>
     <string name="add_grip">Add grip</string>
     <string name="add_step">Add step</string>
     <string name="add_user">Add user</string>
@@ -54,7 +56,7 @@
     <string name="body_weight_hint" formatted="false">Used for % of body weight. Update it when it changes.</string>
     <string name="body_weight_value">%1$s kg body weight</string>
     <string name="builtin">Built-in</string>
-    <string name="builtin_note">All built-in routines assume you have warmed up: start with the Specific warm-up after 5–10 min of general warm-up.</string>
+    <string name="builtin_note">Each built-in routine starts with a specific warm-up for its grips (you can switch it off before starting). Do 5–10 min of general warm-up first.</string>
     <string name="builtin_routines">Built-in routines</string>
     <string name="byte14">Byte 14 (experimental): status nibble %1$d · unit nibble %2$d</string>
     <string name="checkin_condition">How did you feel?</string>
@@ -115,15 +117,25 @@
     <string name="first_max">first max</string>
     <string name="fresh">Fresh</string>
     <string name="grip_alias">Alias (optional)</string>
-    <string name="grip_half_crimp">Half crimp</string>
+    <string name="grip_full_crimp">Full crimp</string>
+    <string name="grip_full_crimp_desc">4 fingers · 20 mm · PIP fully flexed, DIP hyperextended. The highest pulley load: stop at any finger pain.</string>
+    <string name="grip_half_crimp">Half crimp (4 fingers)</string>
     <string name="grip_half_crimp_desc">4 fingers · 20 mm · PIP ~90°, thumb free</string>
-    <string name="grip_open_hand">Open hand</string>
+    <string name="grip_open_hand">Open hand (4 fingers)</string>
     <string name="grip_open_hand_desc">4 fingers · 20 mm · passive open hand</string>
     <string name="grip_spec">%1$d fingers · %2$d mm</string>
     <string name="grip_three_finger">3-finger drag</string>
     <string name="grip_three_finger_desc">Index–middle–ring · 20 mm · open hand, no pinky</string>
+    <string name="grip_two_im_crimp">2-finger crimp · index–middle</string>
+    <string name="grip_two_im_crimp_desc">Index + middle · 20 mm · crimped. The most demanding grip for the pulleys: least volume, stop at any pain.</string>
+    <string name="grip_two_im_open">2-finger open · index–middle</string>
+    <string name="grip_two_im_open_desc">Index + middle · 20 mm · open hand. Two fingers take the whole load: build up gradually.</string>
+    <string name="grip_two_mr_crimp">2-finger crimp · middle–ring</string>
+    <string name="grip_two_mr_crimp_desc">Middle + ring · 20 mm · crimped. The most demanding grip for the pulleys: least volume, stop at any pain.</string>
+    <string name="grip_two_mr_open">2-finger open · middle–ring</string>
+    <string name="grip_two_mr_open_desc">Middle + ring · 20 mm · open hand. Two fingers take the whole load: build up gradually.</string>
     <string name="grips">Grips</string>
-    <string name="grips_hint">Switch off grips you don\'t train: they\'re hidden from the strength card and the Live tab.</string>
+    <string name="grips_hint">Switch off grips you don\'t train: they\'re hidden from the strength card and the Live tab, and built-in routines skip them.</string>
     <string name="hand_left">Left</string>
     <string name="hand_left_short">L</string>
     <string name="hand_right">Right</string>
@@ -228,19 +240,21 @@
     <string name="plan_sets_hold">%1$d × %2$s s</string>
     <string name="plan_sets_reps">%1$d × %2$d reps · %3$s s on / %4$d s off</string>
     <string name="preset_endurance" formatted="false">Endurance 60% (10:6)</string>
-    <string name="preset_endurance_desc" formatted="false">12 reps of 10 s on / 6 s off at 55–65% per hand: half crimp, then open hand. Finger endurance (Devise et al. 2022).</string>
+    <string name="preset_endurance_desc" formatted="false">12 reps of 10 s on / 6 s off at 55–65% per hand: half crimp, then 3-finger drag. Finger endurance (Devise et al. 2022).</string>
     <string name="preset_intermittent" formatted="false">Intermittent 80% (10:6)</string>
     <string name="preset_intermittent_desc" formatted="false">Half crimp: 3 sets × 6 reps of 10 s on / 6 s off at 75–85% per hand, ~5 min between sets with the same hand. Strength and strength-endurance (Devise et al. 2022; López-Rivera 2019).</string>
     <string name="preset_light" formatted="false">Light holds 40% (10:20)</string>
-    <string name="preset_light_desc" formatted="false">3 reps of 10 s on / 20 s off at 35–45% per hand on each grip (~10 min). Low intensity for easy days, at least 6 h away from hard sessions (Abrahangs, Gilmore et al. 2024).</string>
+    <string name="preset_light_desc" formatted="false">10 s pulls at 35–45%, alternating hands so each rests ~20 s: 6 per hand on half crimp and on 3-finger drag, 2 on each two-finger grip (~11 min). For easy days, at least 6 h away from hard sessions (Abrahangs, Gilmore et al. 2024).</string>
     <string name="preset_max_holds">Max holds 10 s</string>
-    <string name="preset_max_holds_desc" formatted="false">Half crimp: 6 × 10 s per hand at 85–90% of max, ~2 min between pulls with the same hand. Max finger strength (Max Hangs protocol, Gilmore et al. 2024).</string>
-    <string name="preset_max_test">Max strength test</string>
-    <string name="preset_max_test_desc">One hand at a time: 2 all-out 5 s pulls per hand on each grip, ~2 min between attempts with the same hand. Your best pulls become the maxes every routine scales to.</string>
-    <string name="preset_strength" formatted="false">Strength 80–85% · 3 grips</string>
-    <string name="preset_strength_desc" formatted="false">7 s pulls at 80–85% (3-finger drag 75–85%): half crimp 4 sets, open hand 3 and 3-finger drag 3 per hand, ~2 min between pulls with the same hand. Skip the last set if quality drops.</string>
-    <string name="preset_warmup">Specific warm-up</string>
-    <string name="preset_warmup_desc" formatted="false">3 progressive pulls per hand and grip at 40 → 60 → 80% of your max (5 s each). Do it after 5–10 min of general warm-up, before any test or session.</string>
+    <string name="preset_max_holds_desc" formatted="false">10 s pulls per hand: half crimp 4 × at 85–90% and full crimp 2 × at 80–85% of max, ~2 min between pulls with the same hand. Max finger strength (Max Hangs protocol, Gilmore et al. 2024).</string>
+    <string name="preset_max_test">Max test · main grips</string>
+    <string name="preset_max_test_desc">One hand at a time: 2 all-out 5 s pulls per hand on half crimp, full crimp and 3-finger drag, ~2 min between attempts with the same hand. Your best pulls become the maxes every routine scales to.</string>
+    <string name="preset_max_test_two">Max test · two fingers</string>
+    <string name="preset_max_test_two_desc">2 all-out 5 s pulls per hand on each two-finger grip, ~2 min between attempts with the same hand. Only when fresh and well warmed up; skip any grip that hurts.</string>
+    <string name="preset_strength">Strength · 3 grips</string>
+    <string name="preset_strength_desc" formatted="false">7 s pulls per hand: half crimp 3 sets at 80–85%, full crimp 2 at 75–80% and 3-finger drag 3 at 75–85%, ~2 min between pulls with the same hand. Skip the last set if quality drops.</string>
+    <string name="preset_strength_two">Two-finger strength</string>
+    <string name="preset_strength_two_desc" formatted="false">7 s pulls per hand, 2 sets on each two-finger grip: open at 70–80% and crimp at 65–75% of that grip\'s max, ~2 min between pulls with the same hand. Less volume and load than on 4 fingers: two fingers carry it all.</string>
     <string name="progression" formatted="false">Per-set progression % (optional, e.g. 40,60,80)</string>
     <string name="pull_detected">Pull detected</string>
     <string name="pull_n_of">Pull %1$d of %2$d</string>
@@ -295,7 +309,7 @@
     <string name="source_auto">Auto: first device named \"%1$s\"</string>
     <string name="source_fixed">Fixed device: %1$s</string>
     <string name="step_n">Step %1$d</string>
-    <string name="strength_empty">No maxes yet. Run the max test (after warming up) so every routine scales to each hand and grip.</string>
+    <string name="strength_empty">No maxes yet. Run the max test so every routine scales to each hand and grip (it starts with a warm-up).</string>
     <string name="strength_title">Max strength</string>
     <string name="strength_title_for">Max strength · %1$s</string>
     <string name="switch_s">Switch hands</string>
@@ -334,6 +348,8 @@
     <string name="tts_right_hand">Right hand</string>
     <string name="tts_switch_hands">Switch hands</string>
     <string name="tts_ten_seconds">Ten seconds</string>
+    <string name="two_fingers_group">Two fingers</string>
+    <string name="two_fingers_summary">%1$d of %2$d tested</string>
     <string name="unit_kg">kg</string>
     <string name="unit_pct_bw" formatted="false">% BW</string>
     <string name="unnamed">(unnamed)</string>
@@ -344,4 +360,6 @@
     <string name="vibration">Vibration</string>
     <string name="voice">Voice cues</string>
     <string name="voice_hint">Announces hand, grip and target before each set.</string>
+    <string name="warmup_toggle">Specific warm-up</string>
+    <string name="warmup_toggle_hint">Progressive pulls per hand on each grip of this session: 40 → 60 → 80%% of your max (two-finger grips 50 → 70%%). +%1$d pulls, ~%2$d min. Do 5–10 min of general warm-up first.</string>
 </resources>

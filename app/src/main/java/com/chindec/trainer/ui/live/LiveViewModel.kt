@@ -55,9 +55,13 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
     val state: StateFlow<LiveState> = _state.asStateFlow()
     private val detector = PullDetector()
 
+    /** Only true while the live screen is on screen: pulls made in a routine are not free tests. */
+    private var active = false
+
     init {
         viewModelScope.launch {
             c.force.samples.collect { s ->
+                if (!active) return@collect
                 detector.thresholdKg = c.settings.settings.value.analysis.startThresholdKg
                 val finished = detector.onSample(s)
                 _state.update { st -> st.copy(pulling = detector.isPulling, peakKg = maxOf(st.peakKg, s.kg)) }
@@ -72,7 +76,10 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
         }
         viewModelScope.launch {
             // Switching user closes the open test session (pulls belong to one user).
-            c.activeProfile.map { it?.id }.distinctUntilChanged().drop(1).collect { closeSession() }
+            c.activeProfile.map { it?.id }.distinctUntilChanged().drop(1).collect {
+                _state.update { it.copy(pending = null, peakKg = 0.0) }
+                closeSession()
+            }
         }
     }
 
@@ -83,6 +90,16 @@ class LiveViewModel(private val c: AppContainer) : ViewModel() {
                 pending = LivePull(samples, m.peakKg, m.avgKg, m.durationSec, m.windowStartMs, m.windowEndMs, it.gripId),
             )
         }
+    }
+
+    /** Called as the live screen starts / stops being visible. */
+    fun setActive(on: Boolean) {
+        if (active == on) return
+        active = on
+        // Start every visit with a clean detector: half a pull from before must not be joined
+        // to the next one.
+        detector.reset()
+        _state.update { it.copy(pulling = false) }
     }
 
     fun selectGrip(id: Long) = _state.update { it.copy(gripId = id, pending = it.pending?.copy(gripId = id)) }

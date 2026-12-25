@@ -2,16 +2,18 @@
 <resources>
     <string name="about">Acerca de</string>
     <string name="about_disclaimer">No es consejo médico. Para si algo duele y aumenta la carga de forma progresiva.</string>
-    <string name="about_evidence" formatted="false">Las rutinas incluidas adaptan estudios publicados de multipresa a tirones con una mano en regleta de 20 mm:\n• Devise et al. 2022, Front Sports Act Living 4:862782 (protocolos 100 / 80 / 60 %, 10 s on : 6 s off)\n• López-Rivera y González-Badillo 2019, J Hum Kinet 66:183–195 (suspensiones máximas vs intermitentes)\n• Gilmore et al. 2024, Sports Med Open 10:125 (Max Hangs y Abrahangs)</string>
+    <string name="about_evidence" formatted="false">Las rutinas incluidas adaptan estudios publicados de multipresa a tirones con una mano en regleta de 20 mm:\n• Devise et al. 2022, Front Sports Act Living 4:862782 (protocolos 100 / 80 / 60 %, 10 s on : 6 s off)\n• López-Rivera y González-Badillo 2019, J Hum Kinet 66:183–195 (suspensiones máximas vs intermitentes)\n• Gilmore et al. 2024, Sports Med Open 10:125 (Max Hangs y Abrahangs, con menos volumen en bidedos)\n• Schweizer 2001, J Biomech 34:217–223; Vigouroux et al. 2006, J Biomech 39:2583–2592 y 2008, Clin Biomech 23:562–570 (carga en poleas en arqueo y bidedos)\n• Schweizer 2003, J Hand Surg Br 28:187–189 (roturas de lumbricales en agujeros)</string>
     <string name="about_version">Versión %1$s</string>
     <string name="action_add">Añadir</string>
     <string name="action_cancel">Cancelar</string>
     <string name="action_close">Cerrar</string>
+    <string name="action_collapse">Plegar</string>
     <string name="action_customize">Personalizar una copia</string>
     <string name="action_delete">Eliminar</string>
     <string name="action_delete_session">Eliminar sesión</string>
     <string name="action_discard">Descartar</string>
     <string name="action_edit">Editar</string>
+    <string name="action_expand">Desplegar</string>
     <string name="action_finish">Terminar</string>
     <string name="action_finish_review">Terminar y revisar</string>
     <string name="action_finish_test">Terminar test</string>
@@ -30,9 +32,9 @@
     <string name="action_start">Empezar</string>
     <string name="action_tare">Tara</string>
     <string name="action_test">Test</string>
-    <string name="action_test_all">Test completo</string>
+    <string name="action_test_main">Test principales</string>
+    <string name="action_test_two">Test bidedos</string>
     <string name="action_turn_on">Activar</string>
-    <string name="action_warmup">Calentar</string>
     <string name="add_grip">Añadir agarre</string>
     <string name="add_step">Añadir paso</string>
     <string name="add_user">Añadir usuario</string>
@@ -53,7 +55,7 @@
     <string name="body_weight_hint" formatted="false">Se usa para el % de peso corporal. Actualízalo cuando cambie.</string>
     <string name="body_weight_value">%1$s kg de peso</string>
     <string name="builtin">Incluido</string>
-    <string name="builtin_note">Todas las rutinas incluidas asumen que has calentado: empieza con el Calentamiento específico tras 5–10 min de calentamiento general.</string>
+    <string name="builtin_note">Cada rutina incluida empieza con un calentamiento específico de sus agarres (puedes quitarlo antes de empezar). Antes, haz 5–10 min de calentamiento general.</string>
     <string name="builtin_routines">Rutinas incluidas</string>
     <string name="byte14">Byte 14 (experimental): nibble de estado %1$d · nibble de unidad %2$d</string>
     <string name="checkin_condition">¿Cómo te sentías?</string>
@@ -114,15 +116,25 @@
     <string name="first_max">primer máx.</string>
     <string name="fresh">Fresco</string>
     <string name="grip_alias">Alias (opcional)</string>
-    <string name="grip_half_crimp">Semiarqueo</string>
+    <string name="grip_full_crimp">Arqueo completo</string>
+    <string name="grip_full_crimp_desc">4 dedos · 20 mm · IFP muy flexionada y distal en hiperextensión. La mayor carga en poleas: para ante cualquier dolor.</string>
+    <string name="grip_half_crimp">Semiarqueo (4 dedos)</string>
     <string name="grip_half_crimp_desc">4 dedos · 20 mm · IFP ~90°, pulgar libre</string>
-    <string name="grip_open_hand">Extensión</string>
+    <string name="grip_open_hand">Extensión (4 dedos)</string>
     <string name="grip_open_hand_desc">4 dedos · 20 mm · mano abierta pasiva</string>
     <string name="grip_spec">%1$d dedos · %2$d mm</string>
     <string name="grip_three_finger">Tridedo extensión</string>
     <string name="grip_three_finger_desc">Índice–corazón–anular · 20 mm · extensión, sin meñique</string>
+    <string name="grip_two_im_crimp">Bidedo arqueo · índice–corazón</string>
+    <string name="grip_two_im_crimp_desc">Índice + corazón · 20 mm · arqueo. El agarre más exigente para las poleas: el menor volumen; para ante cualquier dolor.</string>
+    <string name="grip_two_im_open">Bidedo extensión · índice–corazón</string>
+    <string name="grip_two_im_open_desc">Índice + corazón · 20 mm · extensión. Dos dedos cargan todo: progresa poco a poco.</string>
+    <string name="grip_two_mr_crimp">Bidedo arqueo · corazón–anular</string>
+    <string name="grip_two_mr_crimp_desc">Corazón + anular · 20 mm · arqueo. El agarre más exigente para las poleas: el menor volumen; para ante cualquier dolor.</string>
+    <string name="grip_two_mr_open">Bidedo extensión · corazón–anular</string>
+    <string name="grip_two_mr_open_desc">Corazón + anular · 20 mm · extensión. Dos dedos cargan todo: progresa poco a poco.</string>
     <string name="grips">Agarres</string>
-    <string name="grips_hint">Desactiva los agarres que no entrenes: se ocultan en la tarjeta de fuerza y en En vivo.</string>
+    <string name="grips_hint">Desactiva los agarres que no entrenes: se ocultan en la tarjeta de fuerza y en En vivo, y las rutinas incluidas se los saltan.</string>
     <string name="hand_left">Izquierda</string>
     <string name="hand_left_short">I</string>
     <string name="hand_right">Derecha</string>
@@ -227,19 +239,21 @@
     <string name="plan_sets_hold">%1$d × %2$s s</string>
     <string name="plan_sets_reps">%1$d × %2$d reps · %3$s s tirando / %4$d s pausa</string>
     <string name="preset_endurance" formatted="false">Resistencia 60 % (10:6)</string>
-    <string name="preset_endurance_desc" formatted="false">12 reps de 10 s tirando / 6 s de pausa al 55–65 % por mano: semiarqueo y luego extensión. Resistencia de dedos (Devise et al. 2022).</string>
+    <string name="preset_endurance_desc" formatted="false">12 reps de 10 s tirando / 6 s de pausa al 55–65 % por mano: semiarqueo y luego tridedo extensión. Resistencia de dedos (Devise et al. 2022).</string>
     <string name="preset_intermittent" formatted="false">Intermitente 80 % (10:6)</string>
     <string name="preset_intermittent_desc" formatted="false">Semiarqueo: 3 series × 6 reps de 10 s tirando / 6 s de pausa al 75–85 % por mano, ~5 min entre series con la misma mano. Fuerza y fuerza-resistencia (Devise et al. 2022; López-Rivera 2019).</string>
     <string name="preset_light" formatted="false">Suaves 40 % (10:20)</string>
-    <string name="preset_light_desc" formatted="false">3 reps de 10 s tirando / 20 s de pausa al 35–45 % por mano en cada agarre (~10 min). Baja intensidad para días suaves, a 6 h o más de sesiones duras (Abrahangs, Gilmore et al. 2024).</string>
+    <string name="preset_light_desc" formatted="false">Tirones de 10 s al 35–45 %, alternando manos para que cada una descanse ~20 s: 6 por mano en semiarqueo y en tridedo extensión, 2 en cada bidedo (~11 min). Para días suaves, a 6 h o más de sesiones duras (Abrahangs, Gilmore et al. 2024).</string>
     <string name="preset_max_holds">Mantenidas máximas 10 s</string>
-    <string name="preset_max_holds_desc" formatted="false">Semiarqueo: 6 × 10 s por mano al 85–90 % del máximo, ~2 min entre tirones con la misma mano. Fuerza máxima de dedos (protocolo Max Hangs, Gilmore et al. 2024).</string>
-    <string name="preset_max_test">Test de fuerza máxima</string>
-    <string name="preset_max_test_desc">Una mano cada vez: 2 tirones a tope de 5 s por mano en cada agarre, ~2 min entre intentos con la misma mano. Tus mejores tirones pasan a ser los máximos a los que se escalan todas las rutinas.</string>
-    <string name="preset_strength" formatted="false">Fuerza 80–85 % · 3 agarres</string>
-    <string name="preset_strength_desc" formatted="false">Tirones de 7 s al 80–85 % (tridedo 75–85 %): semiarqueo 4 series, extensión 3 y tridedo 3 por mano, ~2 min entre tirones con la misma mano. Sáltate la última serie si baja la calidad.</string>
-    <string name="preset_warmup">Calentamiento específico</string>
-    <string name="preset_warmup_desc" formatted="false">3 tirones progresivos por mano y agarre al 40 → 60 → 80 % de tu máximo (5 s cada uno). Hazlo tras 5–10 min de calentamiento general, antes de cualquier test o sesión.</string>
+    <string name="preset_max_holds_desc" formatted="false">Tirones de 10 s por mano: semiarqueo 4 × al 85–90 % y arqueo completo 2 × al 80–85 % del máximo, ~2 min entre tirones con la misma mano. Fuerza máxima de dedos (protocolo Max Hangs, Gilmore et al. 2024).</string>
+    <string name="preset_max_test">Test máximo · principales</string>
+    <string name="preset_max_test_desc">Una mano cada vez: 2 tirones a tope de 5 s por mano en semiarqueo, arqueo completo y tridedo extensión, ~2 min entre intentos con la misma mano. Tus mejores tirones pasan a ser los máximos a los que se escalan las rutinas.</string>
+    <string name="preset_max_test_two">Test máximo · bidedos</string>
+    <string name="preset_max_test_two_desc">2 tirones a tope de 5 s por mano en cada bidedo, ~2 min entre intentos con la misma mano. Solo descansado y bien calentado; sáltate cualquier agarre que moleste.</string>
+    <string name="preset_strength">Fuerza · 3 agarres</string>
+    <string name="preset_strength_desc" formatted="false">Tirones de 7 s por mano: semiarqueo 3 series al 80–85 %, arqueo completo 2 al 75–80 % y tridedo extensión 3 al 75–85 %, ~2 min entre tirones con la misma mano. Sáltate la última serie si baja la calidad.</string>
+    <string name="preset_strength_two">Fuerza bidedos</string>
+    <string name="preset_strength_two_desc" formatted="false">Tirones de 7 s por mano, 2 series en cada bidedo: extensión al 70–80 % y arqueo al 65–75 % del máximo de ese agarre, ~2 min entre tirones con la misma mano. Menos volumen y carga que con 4 dedos: dos dedos lo soportan todo.</string>
     <string name="progression" formatted="false">Progresión por serie % (opcional, p. ej. 40,60,80)</string>
     <string name="pull_detected">Tirón detectado</string>
     <string name="pull_n_of">Tirón %1$d de %2$d</string>
@@ -294,7 +308,7 @@
     <string name="source_auto">Automático: primer dispositivo llamado «%1$s»</string>
     <string name="source_fixed">Dispositivo fijo: %1$s</string>
     <string name="step_n">Paso %1$d</string>
-    <string name="strength_empty">Aún no hay máximos. Haz el test de máximo (tras calentar) para que cada rutina se escale a cada mano y agarre.</string>
+    <string name="strength_empty">Aún no hay máximos. Haz el test de máximo para que cada rutina se escale a cada mano y agarre (empieza con un calentamiento).</string>
     <string name="strength_title">Fuerza máxima</string>
     <string name="strength_title_for">Fuerza máxima · %1$s</string>
     <string name="switch_s">Cambio de mano</string>
@@ -333,6 +347,8 @@
     <string name="tts_right_hand">Mano derecha</string>
     <string name="tts_switch_hands">Cambia de mano</string>
     <string name="tts_ten_seconds">Diez segundos</string>
+    <string name="two_fingers_group">Bidedos</string>
+    <string name="two_fingers_summary">%1$d de %2$d con test</string>
     <string name="unit_kg">kg</string>
     <string name="unit_pct_bw" formatted="false">% PC</string>
     <string name="unnamed">(sin nombre)</string>
@@ -343,4 +359,6 @@
     <string name="vibration">Vibración</string>
     <string name="voice">Avisos de voz</string>
     <string name="voice_hint">Anuncia mano, agarre y objetivo antes de cada serie.</string>
+    <string name="warmup_toggle">Calentamiento específico</string>
+    <string name="warmup_toggle_hint">Tirones progresivos por mano en cada agarre de esta sesión: 40 → 60 → 80 %% de tu máximo (bidedos 50 → 70 %%). +%1$d tirones, ~%2$d min. Antes, 5–10 min de calentamiento general.</string>
 </resources>

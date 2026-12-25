@@ -47,6 +47,21 @@ class RoutinePlannerTest {
         assertEquals(MaxTestProtocol.REST_SEC, reps[1].restAfterSec)
     }
 
+    @Test fun extraSetForTheWeakerHandKeepsTheLastZone() {
+        // 40 vs 50 kg is a 20 % gap: the weaker (left) hand gets one more set.
+        val fixed = RoutinePlanner.build(listOf(step(sets = 2, reps = 1)), maxes, extraWeakSet = true)
+        val extra = fixed.last()
+        assertEquals(SetType.EXTRA, extra.setType)
+        assertEquals(Hand.LEFT, extra.hand)
+        assertEquals(75.0 to 85.0, extra.pctLow to extra.pctHigh)
+
+        val pyramid = step(sets = 3, reps = 1).copy(progressionPct = listOf(70.0, 80.0))
+        val reps = RoutinePlanner.build(listOf(pyramid), maxes, extraWeakSet = true)
+        assertEquals(listOf(70.0, 70.0, 80.0, 80.0, 80.0, 80.0, 80.0), reps.map { (it.pctLow + it.pctHigh) / 2 })
+        assertEquals(SetType.EXTRA, reps.last().setType)
+        assertEquals(32.0, reps.last().targetMidKg!!, 1e-9)
+    }
+
     @Test fun missingMaxLeavesTargetsEmpty() {
         val reps = RoutinePlanner.build(listOf(step(sets = 1, reps = 1)), emptyMap())
         assertNull(reps[0].maxKg)

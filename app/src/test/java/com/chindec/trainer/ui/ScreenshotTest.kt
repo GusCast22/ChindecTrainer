@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.chindec.trainer.data.AppSettings
+import com.chindec.trainer.data.SeedData
 import com.chindec.trainer.domain.BaselineSet
 import com.chindec.trainer.ui.live.LiveActions
 import com.chindec.trainer.ui.live.LiveContent
@@ -106,6 +107,24 @@ class ScreenshotTest {
     }
 
     @Test @Config(qualifiers = TALL)
+    fun runner_setup_two_fingers() {
+        val state = Fixtures.runnerSetup(ctx, SeedData.STRENGTH_TWO)
+        shot("12_runner_setup_two_fingers") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test
+    fun runner_hold_no_max() {
+        val (state, live) = Fixtures.runnerHoldNoMax(ctx)
+        shot("13_runner_hold_no_max") { RunnerContent(state, live, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun train_two_fingers() = shot("14_train_two_fingers") {
+        val b = Fixtures.baselinesWithTwoFingers
+        TrainContent(Fixtures.alex.name, Fixtures.rows(b), Fixtures.summaries(b), Fixtures.link, TrainActions(), Fixtures.NOW)
+    }
+
+    @Test @Config(qualifiers = TALL)
     fun live() {
         val (state, trace) = Fixtures.live()
         shot("09_live") {
@@ -137,7 +156,7 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = TALL_ES)
     fun runner_setup_es() {
-        val state = Fixtures.runnerSetup(ctx, com.chindec.trainer.data.SeedData.INTERMITTENT)
+        val state = Fixtures.runnerSetup(ctx, SeedData.INTERMITTENT)
         shot("23_runner_setup_es") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
     }
 

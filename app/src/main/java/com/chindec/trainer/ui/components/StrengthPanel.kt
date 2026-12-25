@@ -1,5 +1,6 @@
 package com.chindec.trainer.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,15 +10,24 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,7 +54,7 @@ fun StrengthPanel(
     nowMs: Long = System.currentTimeMillis(),
     onTestGrip: ((GripEntity) -> Unit)? = null,
     onTestAll: (() -> Unit)? = null,
-    onWarmup: (() -> Unit)? = null,
+    onTestTwoFingers: (() -> Unit)? = null,
 ) {
     val anyTested = rows.any { it.left.kg != null || it.right.kg != null }
     val scaleMax = rows.flatMap { listOfNotNull(it.left.kg, it.right.kg) }.maxOrNull()?.coerceAtLeast(1.0) ?: 1.0
@@ -55,9 +65,40 @@ fun StrengthPanel(
         if (!anyTested) {
             Text(stringResource(R.string.strength_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        rows.forEachIndexed { i, row ->
+        // Two-finger grips sit in their own group, folded until one of them has been tested.
+        val (main, two) = rows.partition { it.grip.fingers > 2 }
+        main.forEachIndexed { i, row ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             GripStrength(row, scaleMax, nowMs, onTestGrip)
+        }
+        if (two.isNotEmpty()) {
+            val testedTwo = two.count { it.left.kg != null || it.right.kg != null }
+            var open by rememberSaveable { mutableStateOf(testedTwo > 0) }
+            if (main.isNotEmpty()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { open = !open }.padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.two_fingers_group), style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        stringResource(R.string.two_fingers_summary, testedTwo, two.size),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                    contentDescription = stringResource(if (open) R.string.action_collapse else R.string.action_expand),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (open) {
+                two.forEachIndexed { i, row ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    GripStrength(row, scaleMax, nowMs, onTestGrip)
+                }
+            }
         }
         rows.forEach { row ->
             val a = row.asymmetry
@@ -77,16 +118,16 @@ fun StrengthPanel(
         if (oldest != null && daysAgo(oldest, nowMs) >= RETEST_AFTER_DAYS) {
             Banner(stringResource(R.string.retest_hint, daysAgo(oldest, nowMs).toInt()), kind = BannerKind.INFO)
         }
-        if (onTestAll != null || onWarmup != null) {
+        if (onTestAll != null || onTestTwoFingers != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                if (onWarmup != null) {
-                    OutlinedButton(onClick = onWarmup, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.action_warmup), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (onTestTwoFingers != null) {
+                    OutlinedButton(onClick = onTestTwoFingers, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.action_test_two), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 if (onTestAll != null) {
                     Button(onClick = onTestAll, modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.action_test_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.action_test_main), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -6,46 +6,63 @@ import com.chindec.trainer.domain.SetType
 
 /**
  * Built-in grips and routines. Presets are kept in sync with these definitions on every launch
- * (see [TrainingRepository.syncPresets]); users customize a copy. All training presets assume a
- * warm-up was done first ([WARMUP]).
+ * (see [TrainingRepository.syncPresets]); users customize a copy. Every training preset assumes a
+ * specific warm-up first, which the runner adds by default ([com.chindec.trainer.domain.WarmupProtocol]).
  *
  * The protocols adapt published two-hand hangboard studies to one-hand no-hang pulls on a 20 mm
  * edge, alternating hands so the rest between pulls with the same hand matches the studies:
  *  - Devise et al. 2022, Front Sports Act Living 4:862782 (F100 / F80 / F60, 10 s on : 6 s off).
  *  - López-Rivera & González-Badillo 2019, J Hum Kinet 66:183–195 (max vs intermittent hangs).
- *  - Gilmore et al. 2024, Sports Med Open 10:125 (Max Hangs 10 s @ 85–95 %; "Abrahangs" ~40 % 10:20).
+ *  - Gilmore et al. 2024, Sports Med Open 10:125 (Max Hangs 10 s @ 85–95 %; "Abrahangs" ~40 % 10:20,
+ *    where two-finger grips get 2 hangs against 6 on four or three fingers).
+ * Crimped and two-finger positions load the pulleys far more (Schweizer 2001, J Biomech 34:217–223;
+ * Vigouroux et al. 2006, J Biomech 39:2583–2592; 2008, Clin Biomech 23:562–570) and pockets are
+ * linked to lumbrical tears (Schweizer 2003, J Hand Surg Br 28:187–189), so full crimp and above all
+ * two-finger work get fewer sets and lower intensities than half crimp or the 3-finger drag.
  */
 object SeedData {
-    // Grip keys (also used by the v1 → v2 migration: do not change).
+    // Grip keys (stored in the database: do not change).
     const val HALF_CRIMP = "half_crimp"
-    const val OPEN_HAND = "open_hand"
+    const val FULL_CRIMP = "full_crimp"
     const val THREE_FINGER = "three_finger_drag"
+    const val TWO_IM_OPEN = "two_im_open"
+    const val TWO_MR_OPEN = "two_mr_open"
+    const val TWO_IM_CRIMP = "two_im_crimp"
+    const val TWO_MR_CRIMP = "two_mr_crimp"
+
+    /** v1/v2 default, no longer built in: archived on upgrade (history is kept). */
+    const val OPEN_HAND = "open_hand"
 
     // Routine keys.
     const val MAX_TEST = "max_test"
-    const val WARMUP = "warmup"
+    const val MAX_TEST_TWO = "max_test_two_fingers"
     const val MAX_HOLDS = "max_holds_10s"
     const val STRENGTH = "strength_3grips"
+    const val STRENGTH_TWO = "strength_two_fingers"
     const val INTERMITTENT = "intermittent_80"
     const val ENDURANCE = "endurance_60"
     const val LIGHT = "light_40"
 
+    /** v2 standalone warm-up, replaced by the runner's built-in warm-up. */
+    const val RETIRED_WARMUP = "warmup"
+
+    val MAIN_GRIPS = listOf(HALF_CRIMP, FULL_CRIMP, THREE_FINGER)
+    val TWO_FINGER_GRIPS = listOf(TWO_IM_OPEN, TWO_MR_OPEN, TWO_IM_CRIMP, TWO_MR_CRIMP)
+
+    private fun grip(key: String, name: String, localName: String, fingers: Int, description: String, order: Int) =
+        GripEntity(
+            name = name, localName = localName, fingers = fingers, edgeMm = 20, description = description,
+            isPreset = true, sortOrder = order, presetKey = key,
+        )
+
     val grips = listOf(
-        GripEntity(
-            name = "Half Crimp", localName = "Semiarqueo", fingers = 4, edgeMm = 20,
-            description = "4 fingers, 20 mm edge, PIP ~90°, thumb free", isPreset = true, sortOrder = 0,
-            presetKey = HALF_CRIMP,
-        ),
-        GripEntity(
-            name = "Open-Hand Extension", localName = "Extensión", fingers = 4, edgeMm = 20,
-            description = "4 fingers, 20 mm edge, passive open hand", isPreset = true, sortOrder = 1,
-            presetKey = OPEN_HAND,
-        ),
-        GripEntity(
-            name = "3-Finger Drag", localName = "Tridedo extensión", fingers = 3, edgeMm = 20,
-            description = "Index–middle–ring, 20 mm edge, open hand, no pinky", isPreset = true, sortOrder = 2,
-            presetKey = THREE_FINGER,
-        ),
+        grip(HALF_CRIMP, "Half crimp (4 fingers)", "Semiarqueo (4 dedos)", 4, "4 fingers, 20 mm edge, PIP ~90°, thumb free", 0),
+        grip(FULL_CRIMP, "Full crimp", "Arqueo completo", 4, "4 fingers, 20 mm edge, PIP fully flexed, DIP hyperextended", 1),
+        grip(THREE_FINGER, "3-finger drag", "Tridedo extensión", 3, "Index–middle–ring, 20 mm edge, open hand, no pinky", 2),
+        grip(TWO_IM_OPEN, "2-finger open · index–middle", "Bidedo extensión · índice–corazón", 2, "Index + middle, 20 mm edge, open hand", 3),
+        grip(TWO_MR_OPEN, "2-finger open · middle–ring", "Bidedo extensión · corazón–anular", 2, "Middle + ring, 20 mm edge, open hand", 4),
+        grip(TWO_IM_CRIMP, "2-finger crimp · index–middle", "Bidedo arqueo · índice–corazón", 2, "Index + middle, 20 mm edge, crimped", 5),
+        grip(TWO_MR_CRIMP, "2-finger crimp · middle–ring", "Bidedo arqueo · corazón–anular", 2, "Middle + ring, 20 mm edge, crimped", 6),
     )
 
     data class PresetStep(
@@ -67,41 +84,56 @@ object SeedData {
     /** [name] is the English title stored in the database; the UI shows a localized title by key. */
     data class Preset(val key: String, val name: String, val steps: List<PresetStep>)
 
-    private val allGrips = listOf(HALF_CRIMP, OPEN_HAND, THREE_FINGER)
+    private fun test(grip: String) = PresetStep(
+        grip, SetType.TEST, sets = MaxTestProtocol.ATTEMPTS, low = 100.0, high = 100.0,
+        rampSec = MaxTestProtocol.RAMP_SEC, holdSec = MaxTestProtocol.HOLD_SEC,
+        restSec = MaxTestProtocol.REST_SEC, switchSec = MaxTestProtocol.SWITCH_SEC,
+        handSequence = HandSequence.LEFT_FIRST,
+    )
+
+    /** 10 s max holds, ~2 min between pulls with the same hand (Max Hangs). */
+    private fun maxHold(grip: String, sets: Int, low: Double, high: Double) = PresetStep(
+        grip, SetType.WORK, sets = sets, low = low, high = high, rampSec = 1.5, holdSec = 10.0, restSec = 55, switchSec = 50,
+    )
+
+    /** 7 s strength pulls, ~2 min between pulls with the same hand. */
+    private fun strength(grip: String, sets: Int, low: Double, high: Double) = PresetStep(
+        grip, SetType.WORK, sets = sets, low = low, high = high, rampSec = 1.5, holdSec = 7.0, restSec = 75, switchSec = 45,
+    )
+
+    /**
+     * Abrahangs-style 10 s holds alternating hands pull by pull: the countdown before each pull is
+     * the only transition, so each hand gets ~10 s on / ~20 s off.
+     */
+    private fun light(grip: String, pulls: Int) = PresetStep(
+        grip, SetType.WORK, sets = pulls, low = 35.0, high = 45.0, rampSec = 1.0, holdSec = 10.0, restSec = 0, switchSec = 0,
+    )
 
     val presets: List<Preset> = listOf(
-        Preset(
-            WARMUP, "Specific warm-up",
-            allGrips.map {
-                PresetStep(
-                    it, SetType.WARMUP, sets = 3, low = 40.0, high = 80.0, progression = "40,60,80",
-                    rampSec = 1.5, holdSec = 5.0, restSec = 30, switchSec = 15,
-                )
-            },
-        ),
-        Preset(
-            MAX_TEST, "Max strength test",
-            allGrips.map {
-                PresetStep(
-                    it, SetType.TEST, sets = MaxTestProtocol.ATTEMPTS, low = 100.0, high = 100.0,
-                    rampSec = MaxTestProtocol.RAMP_SEC, holdSec = MaxTestProtocol.HOLD_SEC,
-                    restSec = MaxTestProtocol.REST_SEC, switchSec = MaxTestProtocol.SWITCH_SEC,
-                    handSequence = HandSequence.LEFT_FIRST,
-                )
-            },
-        ),
+        Preset(MAX_TEST, "Max test · main grips", MAIN_GRIPS.map(::test)),
+        Preset(MAX_TEST_TWO, "Max test · two fingers", TWO_FINGER_GRIPS.map(::test)),
         Preset(
             MAX_HOLDS, "Max holds 10 s",
             listOf(
-                PresetStep(HALF_CRIMP, SetType.WORK, sets = 6, low = 85.0, high = 90.0, rampSec = 1.5, holdSec = 10.0, restSec = 55, switchSec = 50),
+                maxHold(HALF_CRIMP, sets = 4, low = 85.0, high = 90.0),
+                maxHold(FULL_CRIMP, sets = 2, low = 80.0, high = 85.0),
             ),
         ),
         Preset(
-            STRENGTH, "Strength 80–85% · 3 grips",
+            STRENGTH, "Strength · 3 grips",
             listOf(
-                PresetStep(HALF_CRIMP, SetType.WORK, sets = 4, low = 80.0, high = 85.0, rampSec = 1.5, holdSec = 7.0, restSec = 75, switchSec = 45),
-                PresetStep(OPEN_HAND, SetType.WORK, sets = 3, low = 80.0, high = 85.0, rampSec = 1.5, holdSec = 7.0, restSec = 75, switchSec = 45),
-                PresetStep(THREE_FINGER, SetType.WORK, sets = 3, low = 75.0, high = 85.0, rampSec = 1.5, holdSec = 7.0, restSec = 75, switchSec = 45),
+                strength(HALF_CRIMP, sets = 3, low = 80.0, high = 85.0),
+                strength(FULL_CRIMP, sets = 2, low = 75.0, high = 80.0),
+                strength(THREE_FINGER, sets = 3, low = 75.0, high = 85.0),
+            ),
+        ),
+        Preset(
+            STRENGTH_TWO, "Two-finger strength",
+            listOf(
+                strength(TWO_IM_OPEN, sets = 2, low = 70.0, high = 80.0),
+                strength(TWO_MR_OPEN, sets = 2, low = 70.0, high = 80.0),
+                strength(TWO_IM_CRIMP, sets = 2, low = 65.0, high = 75.0),
+                strength(TWO_MR_CRIMP, sets = 2, low = 65.0, high = 75.0),
             ),
         ),
         Preset(
@@ -115,7 +147,7 @@ object SeedData {
         ),
         Preset(
             ENDURANCE, "Endurance 60% (10:6)",
-            listOf(HALF_CRIMP, OPEN_HAND).map {
+            listOf(HALF_CRIMP, THREE_FINGER).map {
                 PresetStep(
                     it, SetType.WORK, sets = 1, low = 55.0, high = 65.0, rampSec = 1.0, holdSec = 9.0,
                     restSec = 120, switchSec = 45, repsPerSet = 12, repRestSec = 6,
@@ -124,12 +156,7 @@ object SeedData {
         ),
         Preset(
             LIGHT, "Light holds 40% (10:20)",
-            allGrips.map {
-                PresetStep(
-                    it, SetType.WORK, sets = 1, low = 35.0, high = 45.0, rampSec = 1.0, holdSec = 9.0,
-                    restSec = 30, switchSec = 20, repsPerSet = 3, repRestSec = 20,
-                )
-            },
+            listOf(light(HALF_CRIMP, 6), light(THREE_FINGER, 6)) + TWO_FINGER_GRIPS.map { light(it, 2) },
         ),
     )
 

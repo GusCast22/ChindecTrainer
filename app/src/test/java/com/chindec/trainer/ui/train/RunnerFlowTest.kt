@@ -1,0 +1,261 @@
+package com.chindec.trainer.ui.train
+
+import android.app.Application
+import android.os.Looper
+import android.os.SystemClock
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.chindec.trainer.AppContainer
+import com.chindec.trainer.data.PullEntity
+import com.chindec.trainer.data.SeedData
+import com.chindec.trainer.data.SessionEntity
+import com.chindec.trainer.domain.ForceSample
+import com.chindec.trainer.domain.Freshness
+import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.PainStatus
+import com.chindec.trainer.domain.PlannedRep
+import com.chindec.trainer.domain.SessionType
+import com.chindec.trainer.domain.SetType
+import com.chindec.trainer.domain.WarmupProtocol
+import com.chindec.trainer.ui.components.presetDescRes
+import com.chindec.trainer.ui.components.presetTitleRes
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+import kotlin.math.abs
+
+/**
+ * Drives the real runner (database, presets, view model, clock) through every built-in routine,
+ * with and without maxes, the way a user would: open, start, pull, save.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], application = Application::class)
+class RunnerFlowTest {
+    private lateinit var app: Application
+    private lateinit var c: AppContainer
+    private val stores = ArrayList<ViewModelStore>()
+    private val looper get() = shadowOf(Looper.getMainLooper())
+    private val tests = setOf(SeedData.MAX_TEST, SeedData.MAX_TEST_TWO)
+
+    @Before fun setUp() {
+        app = ApplicationProvider.getApplicationContext()
+        c = AppContainer(app)
+        waitUntil("the first profile and the presets") {
+            c.activeProfile.value != null && presetIds().size == SeedData.presets.size && gripIds().size >= SeedData.grips.size
+        }
+    }
+
+    @After fun tearDown() {
+        stores.forEach { it.clear() }
+        looper.idle()
+        c.appScope.cancel()
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private fun waitUntil(what: String, timeoutMs: Long = 20_000, cond: () -> Boolean) {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (!cond()) {
+            if (System.currentTimeMillis() > end) fail("timed out waiting for $what")
+            looper.idle()
+            Thread.sleep(5)
+        }
+    }
+
+    private fun presetIds(): Map<String, Long> = runBlocking {
+        c.repo.observeRoutines().first().filter { it.isPreset && it.presetKey != null }.associate { it.presetKey!! to it.id }
+    }
+
+    private fun gripIds(): Map<String, Long> = runBlocking { c.repo.allGrips() }.mapNotNull { g -> g.presetKey?.let { it to g.id } }.toMap()
+
+    private fun open(routineId: Long? = null, testGripId: Long? = null): RunnerViewModel {
+        val store = ViewModelStore().also { stores += it }
+        val vm = ViewModelProvider(
+            store,
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = RunnerViewModel(c, routineId, testGripId) as T
+            },
+        )[RunnerViewModel::class.java]
+        waitUntil("the runner to load") { !vm.state.value.loading }
+        return vm
+    }
+
+    /** Left 40 kg / right 44 kg on max efforts, the middle of the target otherwise (20 kg without one). */
+    private fun defaultKg(rep: PlannedRep): Double =
+        rep.targetMidKg ?: if (rep.isMaxEffort) (if (rep.hand == Hand.LEFT) 40.0 else 44.0) else 20.0
+
+    /** Runs the session to the summary, pulling during every ramp and hold. */
+    private fun runToEnd(vm: RunnerViewModel, skipRests: Boolean, kg: (PlannedRep) -> Double = ::defaultKg) {
+        vm.start()
+        var ticks = 0
+        while (vm.state.value.phase != RunPhase.DONE) {
+            val st = vm.state.value
+            when (st.phase) {
+                RunPhase.REST -> if (skipRests) vm.skip()
+                RunPhase.RAMP, RunPhase.HOLD -> c.force.emitForTest(ForceSample(SystemClock.elapsedRealtime(), kg(st.current!!)))
+                else -> Unit
+            }
+            looper.idleFor(Duration.ofMillis(100))
+            if (++ticks > 60_000) fail("runner stuck in ${vm.state.value.phase} at pull ${vm.state.value.index}")
+        }
+    }
+
+    private class Saved(val session: SessionEntity, val pulls: List<PullEntity>)
+
+    private fun save(vm: RunnerViewModel): Saved {
+        val profileId = c.activeProfile.value!!.id
+        val before = runBlocking { c.repo.observeSessions(profileId).first() }.map { it.id }.toSet()
+        vm.save(Freshness.FRESH, PainStatus.GREEN, "")
+        waitUntil("the session to be saved") { vm.state.value.finished }
+        val session = runBlocking { c.repo.observeSessions(profileId).first() }.single { it.id !in before }
+        return Saved(session, runBlocking { c.repo.pulls(session.id) })
+    }
+
+    // ------------------------------------------------------------------ tests
+
+    /** The v2 crash: opening a routine whose description has a "%" killed the app. */
+    @Test fun everyRoutineOpensWithItsLocalizedTexts() {
+        for ((key, id) in presetIds()) {
+            val st = open(routineId = id).state.value
+            assertFalse(key, st.notFound)
+            assertEquals(key, app.getString(presetTitleRes(key)!!), st.title)
+            assertEquals(key, app.getString(presetDescRes(key)!!), st.description)
+            assertTrue(key, st.reps.isNotEmpty())
+        }
+    }
+
+    @Config(qualifiers = "es")
+    @Test fun everyRoutineOpensInSpanish() {
+        everyRoutineOpensWithItsLocalizedTexts()
+        val holds = open(routineId = presetIds().getValue(SeedData.MAX_HOLDS)).state.value
+        assertTrue(holds.description, holds.description.contains("85–90 %"))
+    }
+
+    @Test fun everyRoutineRunsAndSavesWithoutMaxes() {
+        assertTrue(c.baselines.value.maxes.isEmpty())
+        val ids = presetIds()
+        // Routines first: once a max test is saved there are maxes to scale to.
+        for (key in SeedData.presetOrder.filter { it !in tests } + SeedData.presetOrder.filter { it in tests }) {
+            val vm = open(routineId = ids.getValue(key))
+            val st = vm.state.value
+            assertTrue(key, st.warmupAvailable)
+            assertEquals(key, key != SeedData.LIGHT, st.includeWarmup)
+            assertEquals(key, st.includeWarmup, st.reps.first().setType == SetType.WARMUP)
+            assertEquals(key, key in tests, st.isTestOnly)
+            // Nothing to scale to yet: routines say so, max tests don't need it.
+            assertEquals(key, key !in tests, st.missingMax.isNotEmpty())
+            assertTrue(key, st.reps.filter { !it.isMaxEffort }.all { it.targetLowKg == null })
+
+            runToEnd(vm, skipRests = true)
+            val done = vm.state.value
+            assertEquals(key, st.reps.size, done.results.size)
+            assertTrue(key, done.results.none { it.skipped })
+            val saved = save(vm)
+            assertEquals(key, st.reps.size, saved.pulls.size)
+            assertEquals(key, (if (key in tests) SessionType.TEST else SessionType.ROUTINE).name, saved.session.type)
+            assertEquals(key, ids.getValue(key), saved.session.routineId)
+        }
+    }
+
+    @Test fun maxTestsSetTheMaxesEveryRoutineScalesTo() {
+        val ids = presetIds()
+        val grips = gripIds()
+        for (key in listOf(SeedData.MAX_TEST, SeedData.MAX_TEST_TWO)) {
+            val vm = open(routineId = ids.getValue(key))
+            runToEnd(vm, skipRests = true)
+            val saved = save(vm)
+            assertEquals(SessionType.TEST.name, saved.session.type)
+            assertTrue(saved.pulls.any { it.setType == SetType.WARMUP.name })
+        }
+        // 7 grips × 2 hands, from the TEST pulls only (warm-up pulls were lighter).
+        waitUntil("the new maxes") { c.baselines.value.maxes.size == SeedData.grips.size * 2 }
+        val hc = grips.getValue(SeedData.HALF_CRIMP)
+        assertEquals(40.0, c.baselines.value.maxes.getValue(hc to Hand.LEFT), 1e-9)
+        assertEquals(44.0, c.baselines.value.maxes.getValue(hc to Hand.RIGHT), 1e-9)
+
+        val holds = open(routineId = ids.getValue(SeedData.MAX_HOLDS))
+        val st = holds.state.value
+        assertTrue(st.missingMax.isEmpty())
+        val work = st.reps.filter { it.setType == SetType.WORK && it.gripId == hc }
+        assertTrue(work.isNotEmpty())
+        for (rep in work) {
+            val max = if (rep.hand == Hand.LEFT) 40.0 else 44.0
+            assertEquals(max * 0.85, rep.targetLowKg!!, 1e-9)
+            assertEquals(max * 0.90, rep.targetHighKg!!, 1e-9)
+        }
+        // A lighter day scales every target, warm-up included.
+        holds.setLoadFactor(0.9)
+        looper.idle()
+        val lighter = holds.state.value.reps.first { it.setType == SetType.WORK && it.gripId == hc && it.hand == Hand.LEFT }
+        assertEquals(40.0 * 0.85 * 0.9, lighter.targetLowKg!!, 1e-9)
+        runToEnd(holds, skipRests = true)
+        assertEquals(st.reps.size, save(holds).pulls.size)
+    }
+
+    /** No skipping: real rests, countdowns and the warm-up transition, timed like the plan says. */
+    @Test fun singleGripTestRunsOnTheClockLikeThePlan() {
+        val hc = gripIds().getValue(SeedData.HALF_CRIMP)
+        val vm = open(testGripId = hc)
+        val st = vm.state.value
+        assertTrue(st.includeWarmup)
+        assertTrue(st.isTestOnly)
+        assertEquals(3 * 2 + 2 * 2, st.reps.size)
+        assertEquals(WarmupProtocol.TRANSITION_SEC, st.reps[5].restAfterSec)
+        val startedAt = SystemClock.elapsedRealtime()
+        runToEnd(vm, skipRests = false)
+        val tookSec = (SystemClock.elapsedRealtime() - startedAt) / 1000.0
+        assertTrue("took $tookSec s, planned ${st.estimatedSec} s", abs(tookSec - st.estimatedSec) <= 10)
+        val saved = save(vm)
+        assertEquals(SessionType.TEST.name, saved.session.type)
+        assertEquals(4, saved.pulls.count { it.setType == SetType.TEST.name })
+    }
+
+    @Test fun warmupSwitchAndSwitchedOffGrips() {
+        val ids = presetIds()
+        val strength = open(routineId = ids.getValue(SeedData.STRENGTH))
+        val with = strength.state.value
+        assertTrue(with.includeWarmup)
+        assertEquals(3 * 3 * 2, with.reps.count { it.setType == SetType.WARMUP })
+        assertEquals(with.warmupPulls, with.reps.count { it.setType == SetType.WARMUP })
+        strength.setWarmup(false)
+        val without = strength.state.value
+        assertTrue(without.reps.none { it.setType == SetType.WARMUP })
+        assertEquals(with.warmupSec, with.estimatedSec - without.estimatedSec)
+
+        // The 40 % holds don't warm up by default.
+        val light = open(routineId = ids.getValue(SeedData.LIGHT)).state.value
+        assertTrue(light.warmupAvailable)
+        assertFalse(light.includeWarmup)
+
+        // A grip switched off in Settings is skipped by built-in routines, kept by the user's own.
+        val mrCrimp = gripIds().getValue(SeedData.TWO_MR_CRIMP)
+        val grip = runBlocking { c.repo.grip(mrCrimp)!! }
+        runBlocking { c.repo.updateGrip(grip.copy(archived = true)) }
+        val copyId = runBlocking { c.repo.duplicateRoutine(ids.getValue(SeedData.LIGHT), "Mine", "") }!!
+        val lightNow = open(routineId = ids.getValue(SeedData.LIGHT)).state.value
+        assertTrue(lightNow.reps.none { it.gripId == mrCrimp })
+        assertEquals(light.reps.size - 4, lightNow.reps.size)
+        val mine = open(routineId = copyId).state.value
+        assertEquals(light.reps.size, mine.reps.size)
+    }
+
+    @Test fun unknownRoutineOrGripShowsNotFound() {
+        assertTrue(open(routineId = 999_999L).state.value.notFound)
+        assertTrue(open(testGripId = 999_999L).state.value.notFound)
+    }
+}

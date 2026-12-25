@@ -33,12 +33,14 @@ import com.chindec.trainer.domain.RoutinePlanner
 import com.chindec.trainer.domain.SessionType
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.TestPull
+import com.chindec.trainer.domain.WarmupProtocol
 import com.chindec.trainer.ui.components.gripNameOf
 import com.chindec.trainer.ui.components.presetDescRes
 import com.chindec.trainer.ui.components.routineTitleOf
 import com.chindec.trainer.ui.live.LivePull
 import com.chindec.trainer.ui.live.LiveState
 import com.chindec.trainer.ui.live.SavedPull
+import com.chindec.trainer.ui.train.GripMissing
 import com.chindec.trainer.ui.train.RepResult
 import com.chindec.trainer.ui.train.RoutineSummary
 import com.chindec.trainer.ui.train.RunPhase
@@ -60,7 +62,7 @@ object Fixtures {
     val grips: List<GripEntity> = SeedData.grips.mapIndexed { i, g -> g.copy(id = i + 1L) }
     private val gripIds: Map<String, Long> = grips.associate { it.presetKey!! to it.id }
     private val hc = gripIds.getValue(SeedData.HALF_CRIMP)
-    private val oh = gripIds.getValue(SeedData.OPEN_HAND)
+    private val fc = gripIds.getValue(SeedData.FULL_CRIMP)
 
     val link = LinkState(
         LinkStatus.RECEIVING, deviceName = "IF_B7", address = "D4:3F:8A:21:7C:05", rssi = -61,
@@ -77,13 +79,13 @@ object Fixtures {
 
     val routines: List<RoutineEntity> = SeedData.presets.map { p ->
         RoutineEntity(id = routineId(p.key), name = p.name, isPreset = true, presetKey = p.key, createdAt = NOW - 120 * DAY)
-    } + RoutineEntity(id = CUSTOM_ID, name = "Board day (short)", description = "Half crimp 4 × 7 s, open hand 2 × 7 s", createdAt = NOW - 10 * DAY)
+    } + RoutineEntity(id = CUSTOM_ID, name = "Board day (short)", description = "Half crimp 4 × 7 s, full crimp 2 × 7 s", createdAt = NOW - 10 * DAY)
 
     val steps: List<RoutineStepEntity> = SeedData.presets.flatMap { p ->
         SeedData.presetSteps(p, gripIds)!!.map { it.copy(routineId = routineId(p.key)) }
     } + listOf(
         RoutineStepEntity(routineId = CUSTOM_ID, orderIndex = 0, gripId = hc, setType = SetType.WORK.name, sets = 4, targetPctLow = 80.0, targetPctHigh = 85.0),
-        RoutineStepEntity(routineId = CUSTOM_ID, orderIndex = 1, gripId = oh, setType = SetType.WORK.name, sets = 2, targetPctLow = 75.0, targetPctHigh = 80.0),
+        RoutineStepEntity(routineId = CUSTOM_ID, orderIndex = 1, gripId = fc, setType = SetType.WORK.name, sets = 2, targetPctLow = 75.0, targetPctHigh = 80.0),
     )
 
     fun routine(key: String): RoutineEntity = routines.first { it.presetKey == key }
@@ -92,10 +94,10 @@ object Fixtures {
 
     /** Max tests: days ago → grip key → (left, right) best kg. */
     private val tests: List<Pair<Int, Map<String, Pair<Double, Double>>>> = listOf(
-        63 to mapOf(SeedData.HALF_CRIMP to (41.0 to 44.5), SeedData.OPEN_HAND to (36.0 to 37.5), SeedData.THREE_FINGER to (30.5 to 34.0)),
-        42 to mapOf(SeedData.HALF_CRIMP to (42.5 to 46.0), SeedData.OPEN_HAND to (37.2 to 38.6), SeedData.THREE_FINGER to (31.8 to 35.5)),
-        21 to mapOf(SeedData.HALF_CRIMP to (44.0 to 47.4), SeedData.OPEN_HAND to (38.9 to 40.0), SeedData.THREE_FINGER to (32.6 to 36.8)),
-        2 to mapOf(SeedData.HALF_CRIMP to (45.2 to 48.6), SeedData.OPEN_HAND to (40.1 to 41.0), SeedData.THREE_FINGER to (33.5 to 37.9)),
+        63 to mapOf(SeedData.HALF_CRIMP to (41.0 to 44.5), SeedData.FULL_CRIMP to (42.6 to 46.0), SeedData.THREE_FINGER to (30.5 to 34.0)),
+        42 to mapOf(SeedData.HALF_CRIMP to (42.5 to 46.0), SeedData.FULL_CRIMP to (43.9 to 47.3), SeedData.THREE_FINGER to (31.8 to 35.5)),
+        21 to mapOf(SeedData.HALF_CRIMP to (44.0 to 47.4), SeedData.FULL_CRIMP to (45.1 to 48.8), SeedData.THREE_FINGER to (32.6 to 36.8)),
+        2 to mapOf(SeedData.HALF_CRIMP to (45.2 to 48.6), SeedData.FULL_CRIMP to (46.4 to 49.7), SeedData.THREE_FINGER to (33.5 to 37.9)),
     )
 
     class History(val sessions: List<SessionEntity>, val pulls: List<PullEntity>)
@@ -110,7 +112,7 @@ object Fixtures {
             val start = NOW - daysAgo * DAY
             sessions += SessionEntity(
                 id = sid, profileId = alex.id, profileName = alex.name, type = SessionType.TEST.name,
-                routineId = routineId(SeedData.MAX_TEST), routineName = "Max strength test", startedAt = start,
+                routineId = routineId(SeedData.MAX_TEST), routineName = "Max test · main grips", startedAt = start,
                 endedAt = start + 15 * 60_000L, bodyWeightKg = BW, freshness = Freshness.FRESH.name,
                 painStatus = PainStatus.GREEN.name,
             )
@@ -134,7 +136,7 @@ object Fixtures {
         val start = NOW - 5 * DAY
         sessions += SessionEntity(
             id = sid, profileId = alex.id, profileName = alex.name, type = SessionType.ROUTINE.name,
-            routineId = routineId(SeedData.STRENGTH), routineName = "Strength 80–85% · 3 grips", startedAt = start,
+            routineId = routineId(SeedData.STRENGTH), routineName = "Strength · 3 grips", startedAt = start,
             endedAt = start + 24 * 60_000L, bodyWeightKg = BW, freshness = Freshness.FATIGUED.name,
             painStatus = PainStatus.AMBER.name, notes = "Left ring finger a bit sore",
         )
@@ -152,16 +154,26 @@ object Fixtures {
         return History(sessions.sortedByDescending { it.startedAt }, pulls)
     }
 
+    private val testPulls: List<TestPull> = tests.flatMapIndexed { i, (daysAgo, values) ->
+        values.flatMap { (key, lr) ->
+            listOf(
+                TestPull(100L + i, gripIds.getValue(key), Hand.LEFT, lr.first, NOW - daysAgo * DAY),
+                TestPull(100L + i, gripIds.getValue(key), Hand.RIGHT, lr.second, NOW - daysAgo * DAY),
+            )
+        }
+    }
+
     /** Baselines from the max tests only (needed before [reps] can scale the training session). */
-    val baselines: BaselineSet = Baselines.compute(
-        tests.flatMapIndexed { i, (daysAgo, values) ->
-            values.flatMap { (key, lr) ->
-                listOf(
-                    TestPull(100L + i, gripIds.getValue(key), Hand.LEFT, lr.first, NOW - daysAgo * DAY),
-                    TestPull(100L + i, gripIds.getValue(key), Hand.RIGHT, lr.second, NOW - daysAgo * DAY),
-                )
-            }
-        },
+    val baselines: BaselineSet = Baselines.compute(testPulls)
+
+    /** The same climber after also testing two of the two-finger grips (middle–ring left 13 % weaker). */
+    val baselinesWithTwoFingers: BaselineSet = Baselines.compute(
+        testPulls + listOf(
+            TestPull(104L, gripIds.getValue(SeedData.TWO_IM_OPEN), Hand.LEFT, 24.5, NOW - DAY),
+            TestPull(104L, gripIds.getValue(SeedData.TWO_IM_OPEN), Hand.RIGHT, 26.0, NOW - DAY),
+            TestPull(104L, gripIds.getValue(SeedData.TWO_MR_OPEN), Hand.LEFT, 21.0, NOW - DAY),
+            TestPull(104L, gripIds.getValue(SeedData.TWO_MR_OPEN), Hand.RIGHT, 24.2, NOW - DAY),
+        ),
     )
 
     val history: History = buildHistory()
@@ -206,27 +218,37 @@ object Fixtures {
 
     // ---------------------------------------------------------------- runner
 
-    /** Planned reps of a preset; grip names are localized when a [ctx] is given. */
-    fun reps(ctx: Context?, key: String): List<PlannedRep> {
-        val specs = steps.filter { it.routineId == routineId(key) }.sortedBy { it.orderIndex }.map { s ->
-            val g = grips.first { it.id == s.gripId }
-            s.toSpec(ctx?.gripNameOf(g) ?: g.name)
-        }
-        return RoutinePlanner.build(specs, baselines.maxes, extraWeakSet = true)
+    private fun specs(ctx: Context?, key: String) = steps.filter { it.routineId == routineId(key) }.sortedBy { it.orderIndex }.map { s ->
+        val g = grips.first { it.id == s.gripId }
+        s.toSpec(ctx?.gripNameOf(g) ?: g.name)
     }
 
-    fun runnerSetup(ctx: Context, key: String = SeedData.STRENGTH): RunnerState {
-        val r = reps(ctx, key)
+    private fun warmupSpecs(ctx: Context?, key: String) = WarmupProtocol.steps(specs(ctx, key)) { id -> grips.firstOrNull { it.id == id }?.fingers }
+
+    /** Planned reps of a preset (with the built-in warm-up if asked); grip names are localized when a [ctx] is given. */
+    fun reps(ctx: Context?, key: String, warmup: Boolean = false, b: BaselineSet = baselines): List<PlannedRep> {
+        val all = (if (warmup) warmupSpecs(ctx, key) else emptyList()) + specs(ctx, key)
+        return WarmupProtocol.withTransition(RoutinePlanner.build(all, b.maxes, extraWeakSet = true))
+    }
+
+    fun runnerSetup(ctx: Context, key: String = SeedData.STRENGTH, b: BaselineSet = baselines): RunnerState {
+        val warmup = WarmupProtocol.recommended(specs(ctx, key))
+        val r = reps(ctx, key, warmup, b)
+        val warmReps = RoutinePlanner.build(warmupSpecs(ctx, key), emptyMap())
+        val missing = r.filter { !it.isMaxEffort && it.setType != SetType.WARMUP && it.maxKg == null }.groupBy { it.gripId }
+            .map { (gid, list) -> GripMissing(gid, list.first().gripName, list.map { it.hand }.distinct()) }
         return RunnerState(
             loading = false, title = ctx.routineTitleOf(routine(key)),
-            description = presetDescRes(key)?.let { ctx.getString(it) }.orEmpty(), reps = r,
+            description = presetDescRes(key)?.let { ctx.getString(it) }.orEmpty(), reps = r, missingMax = missing,
             estimatedSec = RoutinePlanner.estimateDurationSec(r, COUNTDOWN), bodyWeightKg = BW, profileName = alex.name,
+            warmupAvailable = true, includeWarmup = warmup, warmupPulls = warmReps.size,
+            warmupSec = RoutinePlanner.estimateDurationSec(warmReps, COUNTDOWN) + WarmupProtocol.TRANSITION_SEC,
         )
     }
 
     fun runnerHold(ctx: Context): Pair<RunnerState, Double> {
         val base = runnerSetup(ctx)
-        val i = 2
+        val i = base.reps.indexOfFirst { it.setType == SetType.WORK } + 2
         val rep = base.reps[i]
         val mid = rep.targetMidKg!!
         val state = base.copy(
@@ -237,9 +259,22 @@ object Fixtures {
         return state to mid + 0.2
     }
 
+    /** A routine pull for a user without a max for that grip: % effort, no target zone. */
+    fun runnerHoldNoMax(ctx: Context): Pair<RunnerState, Double> {
+        val base = runnerSetup(ctx, SeedData.STRENGTH_TWO)
+        val i = base.reps.indexOfFirst { it.setType == SetType.WORK }
+        val rep = base.reps[i]
+        val state = base.copy(
+            index = i, phase = RunPhase.HOLD, phaseTotalMs = (rep.holdSec * 1000).toLong(), phaseRemainingMs = 4_100L,
+            results = base.reps.take(i).mapIndexed { k, r -> result(r, 14.0 + k, k * 30_000L) },
+            repPeakKg = 21.5, elapsedSec = 412,
+        )
+        return state to 20.8
+    }
+
     fun runnerRest(ctx: Context): RunnerState {
         val base = runnerSetup(ctx)
-        val i = 1
+        val i = base.reps.indexOfFirst { it.setType == SetType.WORK } + 1
         val rep = base.reps[i]
         return base.copy(
             index = i, phase = RunPhase.REST, phaseTotalMs = rep.restAfterSec * 1000L, phaseRemainingMs = 48_000L,

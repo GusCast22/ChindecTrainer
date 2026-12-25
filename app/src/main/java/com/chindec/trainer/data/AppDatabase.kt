@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SessionEntity::class,
         PullEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -30,8 +30,21 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun build(context: Context, name: String = NAME): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, name)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
+
+        /**
+         * v2 → v3 (data only): the 4-finger open hand is no longer a default grip. It is switched off
+         * once, here, so the user can switch it back on in Settings; its history stays.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "UPDATE grips SET archived = 1, sortOrder = 50 WHERE presetKey = ? AND isPreset = 1",
+                    arrayOf<Any>(SeedData.OPEN_HAND),
+                )
+            }
+        }
 
         /** v1 → v2: preset keys on grips/routines, reps per set + rep rest on routine steps. */
         val MIGRATION_1_2 = object : Migration(1, 2) {
