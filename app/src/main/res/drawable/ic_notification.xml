@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: the app's hangboard-and-plates mark, white on transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M1.5,10h2v4h-2z M4.5,7h3v10h-3z M8.5,11h7v2h-7z M16.5,7h3v10h-3z M20.5,10h2v4h-2z" />
+</vector>

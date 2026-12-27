@@ -19,6 +19,11 @@ then install 2.2. Older builds can't make backups: if you want a record of your 
 CSV from Progress first. From 2.2 on, every build is signed with the same key
 (`app/signing/debug.p12`), so updates install over the old app and keep all your data.
 
+**New in 2.5:** a daily streak, badges, records, training stats and looks to unlock, with optional
+reminders (see [Streaks and badges](#streaks-and-badges)). The built-in routines now run both
+hands back to back, then rest (see [Built-in routines](#built-in-routines)). The update installs
+over 2.4 and keeps all your data; the badges you already earned unlock on the first start.
+
 **New in 2.4:** the scale no longer stops reading until the app is restarted (see
 [Phone setup](#phone-setup)), and the standalone **Specific warm-up** routine is back, first in the
 list (see [Built-in routines](#built-in-routines)).
@@ -90,7 +95,7 @@ Customize any preset by tapping ✎: the app saves a copy and leaves the origina
 
 | Routine | Protocol (per hand) | Purpose |
 |---|---|---|
-| **Specific warm-up** | 3 × 5 s pulls at 40 → 60 → 80% of max on half crimp, 3-finger drag and full crimp, 15 s apart (~7 min) | Before climbing or training, after 5–10 min of general warm-up |
+| **Specific warm-up** | 3 × 5 s pulls at 40 → 60 → 80% of max on half crimp, 3-finger drag and full crimp, 25 s rest after both hands (~7 min) | Before climbing or training, after 5–10 min of general warm-up |
 | **Max test · main grips** | 2 × 5 s all-out on half crimp, full crimp and 3-finger drag, ~2 min apart with the same hand | Sets the maxes everything scales to |
 | **Max test · two fingers** | The same on the four two-finger grips | Maxes for the two-finger work |
 | **Max holds 10 s** | 10 s at 85–90%: half crimp × 4, then full crimp × 2 at 80–85%, ~2 min apart | Max finger strength |
@@ -99,6 +104,11 @@ Customize any preset by tapping ✎: the app saves a copy and leaves the origina
 | **Intermittent 80% (10:6)** | Half crimp 3 sets × 6 reps of 10 s on / 6 s off at 75–85% | Strength and strength-endurance |
 | **Endurance 60% (10:6)** | 12 reps of 10 s on / 6 s off at 55–65%, half crimp + 3-finger drag | Finger endurance |
 | **Light holds 40% (10:20)** | 10 s at 35–45%, hands alternating (~10 s on / 20 s off each): 6 on half crimp and 3-finger drag, 2 on each two-finger grip | Easy days, at least 6 h away from hard sessions |
+
+**Both hands back to back.** Each set is done with one hand and straight away with the other (only
+the countdown between), then both hands rest together. Each hand gets the same rest as when they
+alternated with a rest in between (~2 min for max and strength work). Light holds still alternate
+pull by pull. Your own routines keep their hand-switch time; set it to 0 to do the same.
 
 **Less volume for crimps and two fingers.** Crimped and two-finger positions load the finger
 pulleys far more than half crimp or an open drag, and two-finger pockets are a classic cause of
@@ -191,6 +201,26 @@ packet was rejected.
   −50…330 kg are rejected (label MAX 300 kg). Isolated jumps > 100 kg are dropped unless the next
   packet confirms them.
 * The 50 g resolution (d = 50 g) means readings move in 0.05 kg steps.
+
+## Streaks and badges
+
+Everything here is worked out from the sessions you saved, so it needs no setup and nothing leaves
+the phone.
+
+* **Streak:** every day counts, rest days too, as long as you train at least every third day.
+  Three days in a row without a session end it. Train shows it with the last seven days.
+* **Stats (Progress):** the streak and the best one, sessions, pulls, time under tension and time in
+  the target zone, this week's numbers, and a calendar of the last 18 weeks.
+* **Badges:** 25 in five groups (streak, sessions, volume, strength, habits). Tap one to see what it
+  takes and how far along you are. A green dot on Progress marks the ones you haven't looked at.
+* **Records:** the best max test of each grip and hand, and how much it grew since the first one.
+* **After a session:** what it earned (the streak, new records, badges and looks) before you close
+  the runner.
+* **Looks:** six more color schemes named after climbing rock, each unlocked by a badge. Pick one in
+  Settings → Look or in the badges screen. Hands and force zones keep their colors in every look.
+* **Reminders (optional, Settings → Reminders):** at the hour you choose, a heads-up on the last day
+  to keep your streak, the badges a rest day unlocked, and a Sunday recap of the week. Android 13+
+  asks for permission once.
 
 ## More features
 

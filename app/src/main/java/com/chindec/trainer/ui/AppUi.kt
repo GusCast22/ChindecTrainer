@@ -3,10 +3,15 @@
 package com.chindec.trainer.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -20,9 +25,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -38,10 +45,12 @@ import com.chindec.trainer.R
 import com.chindec.trainer.ui.components.AppIcons
 import com.chindec.trainer.ui.live.LiveScreen
 import com.chindec.trainer.ui.progress.ProgressScreen
+import com.chindec.trainer.ui.progress.RewardsScreen
 import com.chindec.trainer.ui.settings.InspectorScreen
 import com.chindec.trainer.ui.settings.SettingsScreen
 import com.chindec.trainer.ui.train.RoutineEditorScreen
 import com.chindec.trainer.ui.train.RunnerScreen
+import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.train.TrainScreen
 import kotlinx.coroutines.launch
 
@@ -54,6 +63,7 @@ object Routes {
     const val ROUTINE = "routine/{id}"
     const val RUN = "run/{id}"
     const val TEST = "test/{gripId}"
+    const val REWARDS = "rewards"
 }
 
 private data class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector)
@@ -93,6 +103,7 @@ fun ChindecAppUi(container: AppContainer) {
     val link by container.force.link.collectAsStateWithLifecycle()
     val profiles by container.profiles.collectAsStateWithLifecycle()
     val active by container.activeProfile.collectAsStateWithLifecycle()
+    val unseen by container.unseenBadges.collectAsStateWithLifecycle()
     val chrome = Chrome(link, profiles, active)
 
     val actions = remember(nav) {
@@ -105,6 +116,7 @@ fun ChindecAppUi(container: AppContainer) {
             editRoutine = { id -> nav.open("routine/$id") },
             newRoutine = { nav.open("routine/0") },
             selectProfile = { id -> scope.launch { container.settings.update { it.copy(activeProfileId = id) } } },
+            openRewards = { nav.open(Routes.REWARDS) },
         )
     }
 
@@ -119,7 +131,19 @@ fun ChindecAppUi(container: AppContainer) {
                             NavigationBarItem(
                                 selected = route == t.route,
                                 onClick = { nav.navigateTab(t.route) },
-                                icon = { Icon(t.icon, contentDescription = null) },
+                                icon = {
+                                    // A dot on Progress while there are badges the user hasn't looked at.
+                                    val dot = t.route == Routes.PROGRESS && unseen.isNotEmpty()
+                                    Box {
+                                        Icon(t.icon, contentDescription = if (dot) stringResource(R.string.new_badges_dot) else null)
+                                        if (dot) {
+                                            Box(
+                                                Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).size(8.dp)
+                                                    .background(AppTheme.colors.good, CircleShape),
+                                            )
+                                        }
+                                    }
+                                },
                                 label = { Text(stringResource(t.label)) },
                             )
                         }
@@ -137,6 +161,7 @@ fun ChindecAppUi(container: AppContainer) {
                 composable(Routes.PROGRESS) { ProgressScreen(container) }
                 composable(Routes.SETTINGS) { SettingsScreen(container) }
                 composable(Routes.INSPECTOR) { entry -> InspectorScreen(container, onBack = { nav.close(entry) }) }
+                composable(Routes.REWARDS) { entry -> RewardsScreen(container, onBack = { nav.close(entry) }) }
                 composable(Routes.ROUTINE, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     RoutineEditorScreen(container, entry.arguments?.getLong("id") ?: 0L, onBack = { nav.close(entry) })
                 }

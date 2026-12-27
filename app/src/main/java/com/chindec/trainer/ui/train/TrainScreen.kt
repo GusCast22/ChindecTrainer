@@ -42,6 +42,7 @@ import com.chindec.trainer.data.StrengthRow
 import com.chindec.trainer.data.StrengthSummary
 import com.chindec.trainer.data.toSpec
 import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.domain.Gamification
 import com.chindec.trainer.domain.RoutinePlanner
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.WarmupProtocol
@@ -53,6 +54,7 @@ import com.chindec.trainer.ui.components.Panel
 import com.chindec.trainer.ui.components.Pill
 import com.chindec.trainer.ui.components.ScreenScaffold
 import com.chindec.trainer.ui.components.SectionHeader
+import com.chindec.trainer.ui.components.StreakCard
 import com.chindec.trainer.ui.components.StrengthPanel
 import com.chindec.trainer.ui.components.fmt
 import com.chindec.trainer.ui.components.presetDescRes
@@ -130,6 +132,7 @@ class TrainActions(
     val onRun: (RoutineEntity) -> Unit = {},
     val onEdit: (RoutineEntity) -> Unit = {},
     val onNew: () -> Unit = {},
+    val onOpenRewards: () -> Unit = {},
 )
 
 @Composable
@@ -150,6 +153,8 @@ fun TrainScreen(container: AppContainer) {
     val summaries = remember(routines, steps, baselines, settings.countdownSec, grips, warm) {
         summarize(routines, steps, baselines, settings.countdownSec, grips, warm)
     }
+    val gamification by container.gamification.collectAsStateWithLifecycle()
+    val unseen by container.unseenBadges.collectAsStateWithLifecycle()
     fun runPreset(key: String) {
         routines.firstOrNull { it.presetKey == key }?.let { nav.runRoutine(it.id) }
     }
@@ -175,7 +180,10 @@ fun TrainScreen(container: AppContainer) {
                 }
             },
             onNew = { nav.newRoutine() },
+            onOpenRewards = nav.openRewards,
         ),
+        gamification = gamification,
+        newBadges = unseen.size,
     )
 }
 
@@ -187,6 +195,8 @@ fun TrainContent(
     link: LinkState,
     actions: TrainActions,
     nowMs: Long = System.currentTimeMillis(),
+    gamification: Gamification? = null,
+    newBadges: Int = 0,
 ) {
     val presets = summaries.filter { it.routine.isPreset }
         .sortedBy { SeedData.presetOrder.indexOf(it.routine.presetKey).let { i -> if (i < 0) 99 else i } }
@@ -198,6 +208,9 @@ fun TrainContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { ConnectionBanner(link, showSearching = false) }
+            if (gamification != null) {
+                item(key = "streak") { StreakCard(gamification, newBadges, actions.onOpenRewards) }
+            }
             item {
                 StrengthPanel(
                     rows = rows,

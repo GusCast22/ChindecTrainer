@@ -12,6 +12,8 @@ class AppActions(
     val enableBluetooth: () -> Unit = {},
     val openAppSettings: () -> Unit = {},
     val openLocationSettings: () -> Unit = {},
+    /** Asks for the notification permission, or opens the app's notification settings. */
+    val requestNotifications: () -> Unit = {},
 )
 
 val LocalAppActions = staticCompositionLocalOf { AppActions() }
@@ -26,6 +28,7 @@ class NavActions(
     val editRoutine: (Long) -> Unit = {},
     val newRoutine: () -> Unit = {},
     val selectProfile: (Long) -> Unit = {},
+    val openRewards: () -> Unit = {},
 )
 
 val LocalNav = staticCompositionLocalOf { NavActions() }

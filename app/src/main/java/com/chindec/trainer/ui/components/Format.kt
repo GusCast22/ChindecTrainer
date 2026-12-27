@@ -7,6 +7,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Number in the user's locale ("12.5" / "12,5"); "–" for null. */
 fun fmt(value: Double?, decimals: Int = 1): String =
@@ -42,4 +43,14 @@ fun localDate(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(ZoneId.syst
 fun fmtClock(totalSec: Int): String {
     val s = totalSec.coerceAtLeast(0)
     return if (s >= 60) String.format(Locale.US, "%d:%02d", s / 60, s % 60) else s.toString()
+}
+
+/** Time under tension: 45 → "45 s", 750 → "12 min", 4500 → "1 h 15 min". */
+fun fmtTut(sec: Double): String {
+    val total = if (sec.isNaN()) 0 else sec.coerceAtLeast(0.0).roundToInt()
+    if (total < 60) return "$total s"
+    if (total < 3600) return "${total / 60} min"
+    val h = total / 3600
+    val m = total % 3600 / 60
+    return if (m == 0) "$h h" else "$h h $m min"
 }

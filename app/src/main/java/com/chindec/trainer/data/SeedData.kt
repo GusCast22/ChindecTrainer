@@ -105,14 +105,17 @@ object SeedData {
         progression = WarmupProtocol.PROGRESSION.joinToString(",") { it.toInt().toString() },
     )
 
+    // Built-in routines pull with both hands back to back (only the countdown between), then rest:
+    // each hand gets the same rest as when they alternated with a rest in between.
+
     /** 10 s max holds, ~2 min between pulls with the same hand (Max Hangs). */
     private fun maxHold(grip: String, sets: Int, low: Double, high: Double) = PresetStep(
-        grip, SetType.WORK, sets = sets, low = low, high = high, rampSec = 1.5, holdSec = 10.0, restSec = 55, switchSec = 50,
+        grip, SetType.WORK, sets = sets, low = low, high = high, rampSec = 1.5, holdSec = 10.0, restSec = 105, switchSec = 0,
     )
 
     /** 7 s strength pulls, ~2 min between pulls with the same hand. */
     private fun strength(grip: String, sets: Int, low: Double, high: Double) = PresetStep(
-        grip, SetType.WORK, sets = sets, low = low, high = high, rampSec = 1.5, holdSec = 7.0, restSec = 75, switchSec = 45,
+        grip, SetType.WORK, sets = sets, low = low, high = high, rampSec = 1.5, holdSec = 7.0, restSec = 120, switchSec = 0,
     )
 
     /**
@@ -156,7 +159,7 @@ object SeedData {
             listOf(
                 PresetStep(
                     HALF_CRIMP, SetType.WORK, sets = 3, low = 75.0, high = 85.0, rampSec = 1.0, holdSec = 9.0,
-                    restSec = 180, switchSec = 45, repsPerSet = 6, repRestSec = 6,
+                    restSec = 225, switchSec = 0, repsPerSet = 6, repRestSec = 6,
                 ),
             ),
         ),
@@ -165,7 +168,7 @@ object SeedData {
             listOf(HALF_CRIMP, THREE_FINGER).map {
                 PresetStep(
                     it, SetType.WORK, sets = 1, low = 55.0, high = 65.0, rampSec = 1.0, holdSec = 9.0,
-                    restSec = 120, switchSec = 45, repsPerSet = 12, repRestSec = 6,
+                    restSec = 165, switchSec = 0, repsPerSet = 12, repRestSec = 6,
                 )
             },
         ),

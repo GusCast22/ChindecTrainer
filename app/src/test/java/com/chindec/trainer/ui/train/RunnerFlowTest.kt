@@ -12,6 +12,7 @@ import com.chindec.trainer.AppContainer
 import com.chindec.trainer.data.PullEntity
 import com.chindec.trainer.data.SeedData
 import com.chindec.trainer.data.SessionEntity
+import com.chindec.trainer.domain.Badge
 import com.chindec.trainer.domain.ForceSample
 import com.chindec.trainer.domain.Freshness
 import com.chindec.trainer.domain.Hand
@@ -62,6 +63,8 @@ class RunnerFlowTest {
     @After fun tearDown() {
         stores.forEach { it.clear() }
         looper.idle()
+        // The settings store outlives the test: forget the badges it saw and the offer it made.
+        runBlocking { c.settings.update { it.copy(seenBadges = emptyMap(), looks = emptyMap(), askedNotifications = false) } }
         c.appScope.cancel()
     }
 
@@ -121,7 +124,12 @@ class RunnerFlowTest {
         val profileId = c.activeProfile.value!!.id
         val before = runBlocking { c.repo.observeSessions(profileId).first() }.map { it.id }.toSet()
         vm.save(Freshness.FRESH, PainStatus.GREEN, "")
-        waitUntil("the session to be saved") { vm.state.value.finished }
+        waitUntil("the session to be saved") { vm.state.value.finished || vm.state.value.rewards != null }
+        // What it earned shows first; Done closes the runner.
+        if (!vm.state.value.finished) {
+            vm.closeRewards()
+            waitUntil("the runner to close") { vm.state.value.finished }
+        }
         val session = runBlocking { c.repo.observeSessions(profileId).first() }.single { it.id !in before }
         return Saved(session, runBlocking { c.repo.pulls(session.id) })
     }
@@ -320,6 +328,80 @@ class RunnerFlowTest {
         } finally {
             runBlocking { c.settings.update { it.copy(activeProfileId = firstUser) } }
         }
+    }
+
+    /** Saving shows what the session earned; the same day again moves no streak but shows new records. */
+    @Test fun savingShowsTheStreakBadgesAndRecordsItEarned() {
+        val ids = presetIds()
+        val profileId = c.activeProfile.value!!.id
+        runBlocking { c.settings.update { it.copy(seenBadges = emptyMap(), askedNotifications = false) } }
+        c.notificationsAllowed.value = false
+        val vm = open(routineId = ids.getValue(SeedData.MAX_TEST))
+        runToEnd(vm, skipRests = true)
+        vm.save(Freshness.FRESH, PainStatus.GREEN, "")
+        waitUntil("the rewards") { vm.state.value.rewards != null }
+        val first = vm.state.value.rewards!!
+        assertFalse("the runner stays on the rewards until Done", vm.state.value.finished)
+        assertTrue(first.streakKept)
+        assertTrue(first.streakStarted)
+        assertEquals(1, first.after.streak.days)
+        assertTrue(first.after.streak.trainedToday)
+        assertTrue(first.newBadges.toString(), first.newBadges.containsAll(listOf(Badge.FIRST_SESSION, Badge.FIRST_TEST, Badge.MAIN_GRIPS)))
+        assertEquals(SeedData.MAIN_GRIPS.size * 2, first.newRecords.size)
+        assertTrue(first.newRecords.all { it.previousKg == null })
+        assertTrue("reminders are offered while notifications are off", first.askReminders)
+        // What it showed counts as seen, and the offer is made once.
+        waitUntil("the badges to count as seen") {
+            val s = c.settings.settings.value
+            s.askedNotifications && s.seenBadges[profileId].orEmpty().containsAll(first.newBadges.map { it.key })
+        }
+        vm.closeRewards()
+        waitUntil("the runner to close") { vm.state.value.finished }
+
+        // Later that day, 2 kg more with the left hand: new records, same streak, nothing shown twice.
+        val again = open(routineId = ids.getValue(SeedData.MAX_TEST))
+        runToEnd(again, skipRests = true) { rep -> if (rep.isMaxEffort && rep.hand == Hand.LEFT) 42.0 else defaultKg(rep) }
+        again.save(Freshness.FRESH, PainStatus.GREEN, "")
+        waitUntil("the rewards") { again.state.value.rewards != null }
+        val second = again.state.value.rewards!!
+        assertFalse(second.streakKept)
+        assertFalse(second.streakStarted)
+        assertEquals(1, second.after.streak.days)
+        assertFalse(second.askReminders)
+        assertEquals(SeedData.MAIN_GRIPS.size, second.newRecords.size)
+        assertTrue(second.newRecords.all { it.hand == Hand.LEFT && it.kg == 42.0 && it.previousKg == 40.0 })
+        assertTrue(second.newBadges.none { it in first.newBadges })
+        again.closeRewards()
+        waitUntil("the runner to close") { again.state.value.finished }
+    }
+
+    /** Both hands back to back: the first hand's set goes straight to the second, then one rest. */
+    @Test fun handsGoBackToBackThenRest() {
+        val vm = open(routineId = presetIds().getValue(SeedData.MAX_HOLDS))
+        vm.setWarmup(false)
+        val reps = vm.state.value.reps
+        assertEquals(Hand.LEFT, reps[0].hand)
+        assertEquals(Hand.RIGHT, reps[1].hand)
+        assertEquals(0, reps[0].restAfterSec)
+        assertTrue(reps[1].restAfterSec >= 90)
+        vm.start()
+        var sawRestAfterFirst = false
+        var ticks = 0
+        while (vm.state.value.index < 2) {
+            val st = vm.state.value
+            when (st.phase) {
+                RunPhase.REST -> {
+                    if (st.index == 0) sawRestAfterFirst = true
+                    vm.skip()
+                }
+                RunPhase.RAMP, RunPhase.HOLD -> c.force.emitForTest(ForceSample(SystemClock.elapsedRealtime(), defaultKg(st.current!!)))
+                else -> Unit
+            }
+            looper.idleFor(Duration.ofMillis(100))
+            if (++ticks > 10_000) fail("runner stuck in ${vm.state.value.phase} at pull ${vm.state.value.index}")
+        }
+        assertFalse("no rest between the two hands", sawRestAfterFirst)
+        assertEquals(2, vm.state.value.results.size)
     }
 
     @Test fun unknownRoutineOrGripShowsNotFound() {

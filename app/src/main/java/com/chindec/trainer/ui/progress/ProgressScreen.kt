@@ -54,12 +54,14 @@ import com.chindec.trainer.data.RoutineEntity
 import com.chindec.trainer.data.SessionEntity
 import com.chindec.trainer.data.StrengthRow
 import com.chindec.trainer.data.StrengthSummary
+import com.chindec.trainer.domain.Gamification
 import com.chindec.trainer.domain.Hand
 import com.chindec.trainer.domain.PainStatus
 import com.chindec.trainer.domain.SessionType
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StrengthMath
 import com.chindec.trainer.domain.enumOrNull
+import com.chindec.trainer.ui.LocalNav
 import com.chindec.trainer.ui.components.ChipRow
 import com.chindec.trainer.ui.components.EmptyNote
 import com.chindec.trainer.ui.components.HandBadge
@@ -97,6 +99,7 @@ class ProgressActions(
     val onDeleteSession: (Long) -> Unit = {},
     val onShareCsv: () -> Unit = {},
     val onSaveCsv: () -> Unit = {},
+    val onOpenRewards: () -> Unit = {},
 )
 
 @Composable
@@ -108,6 +111,9 @@ fun ProgressScreen(container: AppContainer) {
     val baselines by container.baselines.collectAsStateWithLifecycle()
     val profile by container.activeProfile.collectAsStateWithLifecycle()
     val routines by remember { container.repo.observeRoutines() }.collectAsStateWithLifecycle(emptyList())
+    val gamification by container.gamification.collectAsStateWithLifecycle()
+    val unseen by container.unseenBadges.collectAsStateWithLifecycle()
+    val nav = LocalNav.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -153,7 +159,10 @@ fun ProgressScreen(container: AppContainer) {
                     Toast.makeText(context, R.string.export_failed, Toast.LENGTH_SHORT).show()
                 }
             },
+            onOpenRewards = nav.openRewards,
         ),
+        gamification = gamification,
+        newBadges = unseen.size,
     )
 }
 
@@ -188,6 +197,8 @@ fun ProgressContent(
     routines: List<RoutineEntity>,
     actions: ProgressActions,
     nowMs: Long = System.currentTimeMillis(),
+    gamification: Gamification? = null,
+    newBadges: Int = 0,
 ) {
     var menu by remember { mutableStateOf(false) }
     var gripId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -212,7 +223,15 @@ fun ProgressContent(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (gamification != null) {
+                item(key = "log") { TrainingLogPanel(gamification, actions.onOpenRewards) }
+                item(key = "calendar") { CalendarPanel(gamification) }
+                item(key = "badges") { BadgesSummaryPanel(gamification, newBadges, actions.onOpenRewards) }
+            }
             item { StrengthPanel(rows = rows, nowMs = nowMs) }
+            if (gamification != null && gamification.records.isNotEmpty()) {
+                item(key = "records") { RecordsPanel(gamification, grips) }
+            }
             item {
                 Panel(title = stringResource(R.string.max_trend)) {
                     ChipRow(options = grips, selected = selectedGrip, onSelect = { gripId = it.id }) { gripName(it) }

@@ -379,4 +379,182 @@
     <string name="warmup_toggle_hint">Progressive pulls per hand on each grip of this session: 40 → 60 → 80%% of your max (two-finger grips 50 → 70%%). +%1$d pulls, ~%2$d min. Do 5–10 min of general warm-up first.</string>
     <string name="warmup_toggle_hint_some_warm">Grips you pulled hard on in the last 30 min are left out.</string>
     <string name="warmup_toggle_hint_warm">You pulled hard on these grips in the last 30 min, so they are warm. Switch on to warm up again: +%1$d pulls, ~%2$d min.</string>
+
+    <!-- Streaks, badges, looks and reminders (2.5) -->
+    <string name="rewards_title">Streak and badges</string>
+    <string name="streak_none">Train today to start a streak. Rest days count: up to 2 in a row between sessions.</string>
+    <string name="streak_trained">Trained today. Train again by %1$s to keep it going.</string>
+    <string name="streak_last_day">Last day: train today to keep it going.</string>
+    <string name="streak_rest_tomorrow">Rest day. Train by tomorrow to keep it going.</string>
+    <string name="streak_rest_by">Rest day. Train by %1$s to keep it going.</string>
+    <string name="streak_rule">Every day counts, rest days included, as long as you train at least every third day.</string>
+    <string name="streak_started">New streak started</string>
+    <string name="streak_kept">Streak kept</string>
+    <string name="streak_best_yet">Your longest streak yet</string>
+    <string name="session_saved">Session saved</string>
+    <string name="badges">Badges</string>
+    <string name="badges_count">%1$d of %2$d badges</string>
+    <string name="new_badges_dot">New badges</string>
+    <string name="badge_progress_days">%1$d / %2$d days</string>
+    <string name="badge_earned_on">Earned on %1$s</string>
+    <string name="badge_locked">Not earned yet</string>
+    <string name="badge_unlocks_look">Unlocks the %1$s look.</string>
+    <string name="record_previous">Was %1$s kg</string>
+    <string name="record_first">First max on this grip</string>
+    <string name="records">Records</string>
+    <string name="records_hint">Best max test of each hand, and how much it grew since the first one.</string>
+    <string name="look_new_hint">Try it now, or pick it later in Settings.</string>
+    <string name="look_in_use">In use</string>
+    <string name="action_use_look">Use it</string>
+    <string name="action_done">Done</string>
+    <string name="action_see_all">See all</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_turn_on_reminders">Turn on reminders</string>
+    <string name="reminders_ask_title">Keep the streak going</string>
+    <string name="reminders_ask_text">Get a reminder on the last day before your streak breaks, and a heads-up when a badge unlocks.</string>
+    <string name="reminders_on">Reminders are on</string>
+    <string name="training_log">Training log</string>
+    <string name="training_calendar">Training calendar</string>
+    <string name="under_tension">Under tension</string>
+    <string name="week_summary">This week: %1$s, %2$s, %3$s under tension.</string>
+    <string name="look_title">Look</string>
+    <string name="looks_title">Looks</string>
+    <string name="looks_hint">Each look is a climbing rock. Slate is yours from the start; badges unlock the rest.</string>
+    <string name="look_slate">Slate</string>
+    <string name="look_granite">Granite</string>
+    <string name="look_sandstone">Sandstone</string>
+    <string name="look_limestone">Limestone</string>
+    <string name="look_conglomerate">Conglomerate</string>
+    <string name="look_basalt">Basalt</string>
+    <string name="look_quartzite">Quartzite</string>
+    <string name="reminders">Reminders</string>
+    <string name="streak_reminders">Streak reminder</string>
+    <string name="streak_reminders_hint">On the last day to keep your streak, if you haven\'t trained yet.</string>
+    <string name="reward_notifications">Badges and weekly recap</string>
+    <string name="reward_notifications_hint">When a badge unlocks on a rest day, and how the week went every Sunday.</string>
+    <string name="reminder_time">Time</string>
+    <string name="notifications_off_title">Notifications are off</string>
+    <string name="notifications_off_text">Allow notifications for this app to get reminders.</string>
+    <string name="channel_streak">Streak reminders</string>
+    <string name="channel_streak_desc">On the last day to keep a streak</string>
+    <string name="channel_rewards">Badges and weekly recap</string>
+    <string name="channel_rewards_desc">Badges unlocked on rest days, and a recap every Sunday</string>
+    <string name="notif_streak_text">Today is the last day. A short session keeps it going.</string>
+    <string name="notif_badge_title">Badge unlocked: %1$s</string>
+    <string name="notif_look_unlocked">New look to try: %1$s.</string>
+    <string name="notif_week_title">Your week</string>
+    <string name="notif_week_text">%1$s and %2$s, %3$s under tension.</string>
+    <string name="plan_back_to_back">Both hands back to back, then %1$s rest</string>
+    <string name="plan_back_to_back_only">Both hands back to back</string>
+    <string name="badge_group_streak">Streaks</string>
+    <string name="badge_group_sessions">Sessions</string>
+    <string name="badge_group_volume">Volume</string>
+    <string name="badge_group_strength">Strength</string>
+    <string name="badge_group_habits">Habits</string>
+    <string name="badge_streak_7">7-day streak</string>
+    <string name="badge_streak_7_desc">Keep a streak going for 7 days. Rest days count.</string>
+    <string name="badge_streak_30">30-day streak</string>
+    <string name="badge_streak_30_desc">Keep a streak going for 30 days.</string>
+    <string name="badge_streak_100">100-day streak</string>
+    <string name="badge_streak_100_desc">Keep a streak going for 100 days.</string>
+    <string name="badge_streak_365">365-day streak</string>
+    <string name="badge_streak_365_desc">A whole year without breaking the streak.</string>
+    <string name="badge_first_session">First session</string>
+    <string name="badge_first_session_desc">Save your first session.</string>
+    <string name="badge_sessions_10">10 sessions</string>
+    <string name="badge_sessions_10_desc">Save 10 sessions.</string>
+    <string name="badge_sessions_50">50 sessions</string>
+    <string name="badge_sessions_50_desc">Save 50 sessions.</string>
+    <string name="badge_sessions_100">100 sessions</string>
+    <string name="badge_sessions_100_desc">Save 100 sessions.</string>
+    <string name="badge_tut_10m">10 min under tension</string>
+    <string name="badge_tut_10m_desc">10 minutes of pulling in total.</string>
+    <string name="badge_tut_1h">1 hour under tension</string>
+    <string name="badge_tut_1h_desc">An hour of pulling in total.</string>
+    <string name="badge_tut_5h">5 hours under tension</string>
+    <string name="badge_tut_5h_desc">5 hours of pulling in total.</string>
+    <string name="badge_pulls_1000">1000 pulls</string>
+    <string name="badge_pulls_1000_desc">Save 1000 pulls.</string>
+    <string name="badge_first_test">First max test</string>
+    <string name="badge_first_test_desc">Test your max on any grip.</string>
+    <string name="badge_main_grips">Three main grips</string>
+    <string name="badge_main_grips_desc">Test your max on half crimp, full crimp and 3-finger drag.</string>
+    <string name="badge_two_fingers">Two fingers</string>
+    <string name="badge_two_fingers_desc">Test your max on a two-finger grip.</string>
+    <string name="badge_gain_5" formatted="false">+5% stronger</string>
+    <string name="badge_gain_5_desc" formatted="false">Beat the first max test of a grip and hand by 5%.</string>
+    <string name="badge_gain_10" formatted="false">+10% stronger</string>
+    <string name="badge_gain_10_desc" formatted="false">Beat the first max test of a grip and hand by 10%.</string>
+    <string name="badge_gain_20" formatted="false">+20% stronger</string>
+    <string name="badge_gain_20_desc" formatted="false">Beat the first max test of a grip and hand by 20%.</string>
+    <string name="badge_bw_50">Half your weight</string>
+    <string name="badge_bw_50_desc">Pull half your body weight with one hand in a max test.</string>
+    <string name="badge_bw_75">Three quarters</string>
+    <string name="badge_bw_75_desc" formatted="false">Pull 75% of your body weight with one hand in a max test.</string>
+    <string name="badge_bw_100">Your own weight</string>
+    <string name="badge_bw_100_desc">Pull your whole body weight with one hand in a max test.</string>
+    <string name="badge_balanced">Balanced</string>
+    <string name="badge_balanced_desc" formatted="false">Both hands within 5% of each other in a max test.</string>
+    <string name="badge_on_target">On target</string>
+    <string name="badge_on_target_desc" formatted="false">90% of the time in the target zone, on average, over a session of 6 pulls or more.</string>
+    <string name="badge_warmups_10">Warm-up habit</string>
+    <string name="badge_warmups_10_desc">Warm up in 10 sessions.</string>
+    <string name="badge_early_bird">Early bird</string>
+    <string name="badge_early_bird_desc">Start a session before 8 in the morning.</string>
+    <plurals name="streak_label">
+        <item quantity="one">day streak</item>
+        <item quantity="other">day streak</item>
+    </plurals>
+    <plurals name="streak_best_days">
+        <item quantity="one">Best: %1$d day</item>
+        <item quantity="other">Best: %1$d days</item>
+    </plurals>
+    <plurals name="streak_over">
+        <item quantity="one">Your streak ended. Best: %1$d day. Train today to start a new one.</item>
+        <item quantity="other">Your streak ended. Best: %1$d days. Train today to start a new one.</item>
+    </plurals>
+    <plurals name="new_badges">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <plurals name="badges_unlocked">
+        <item quantity="one">%1$d badge unlocked</item>
+        <item quantity="other">%1$d badges unlocked</item>
+    </plurals>
+    <plurals name="new_records">
+        <item quantity="one">%1$d new record</item>
+        <item quantity="other">%1$d new records</item>
+    </plurals>
+    <plurals name="new_looks">
+        <item quantity="one">%1$d new look</item>
+        <item quantity="other">%1$d new looks</item>
+    </plurals>
+    <plurals name="calendar_caption">
+        <item quantity="one">%1$d day trained in the last %2$d weeks</item>
+        <item quantity="other">%1$d days trained in the last %2$d weeks</item>
+    </plurals>
+    <plurals name="n_sessions">
+        <item quantity="one">%1$d session</item>
+        <item quantity="other">%1$d sessions</item>
+    </plurals>
+    <plurals name="n_pulls">
+        <item quantity="one">%1$d pull</item>
+        <item quantity="other">%1$d pulls</item>
+    </plurals>
+    <plurals name="n_days">
+        <item quantity="one">on %1$d day</item>
+        <item quantity="other">on %1$d days</item>
+    </plurals>
+    <plurals name="notif_streak_title">
+        <item quantity="one">Keep your %1$d-day streak</item>
+        <item quantity="other">Keep your %1$d-day streak</item>
+    </plurals>
+    <plurals name="notif_badges_title">
+        <item quantity="one">%1$d badge unlocked</item>
+        <item quantity="other">%1$d badges unlocked</item>
+    </plurals>
+    <plurals name="notif_week_streak">
+        <item quantity="one">Streak: %1$d day.</item>
+        <item quantity="other">Streak: %1$d days.</item>
+    </plurals>
 </resources>

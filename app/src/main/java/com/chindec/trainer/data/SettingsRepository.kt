@@ -16,6 +16,7 @@ import com.chindec.trainer.domain.AnalysisParams
 import com.chindec.trainer.domain.DecoderConfig
 import com.chindec.trainer.domain.Endianness
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -36,7 +37,46 @@ data class AppSettings(
     val extraWeakSet: Boolean = true,
     /** When the last backup was saved (0 = never). */
     val lastBackupAt: Long = 0L,
+    /** A notification on the last day to keep a streak. */
+    val streakReminders: Boolean = true,
+    /** A notification when a badge unlocks on a rest day, and a recap on Sundays. */
+    val rewardNotifications: Boolean = true,
+    /** Local hour of the daily check. */
+    val reminderHour: Int = 18,
+    /** Each user's look ([com.chindec.trainer.domain.Look] key), by user id. */
+    val looks: Map<Long, String> = emptyMap(),
+    /** Badges each user has seen, by user id. */
+    val seenBadges: Map<Long, Set<String>> = emptyMap(),
+    /** The app already offered to turn notifications on after a session. */
+    val askedNotifications: Boolean = false,
 )
+
+/** Maps stored as plain strings, so backups (primitives only) carry them. */
+internal object SettingsCodec {
+    fun encodeLooks(m: Map<Long, String>): String =
+        m.entries.filter { it.value.isNotBlank() }.sortedBy { it.key }.joinToString(";") { "${it.key}=${it.value}" }
+
+    fun decodeLooks(s: String?): Map<Long, String> = entries(s).mapNotNull { (id, v) ->
+        v.trim().takeIf { it.isNotEmpty() }?.let { id to it }
+    }.toMap()
+
+    fun encodeSeen(m: Map<Long, Set<String>>): String =
+        m.entries.filter { it.value.isNotEmpty() }.sortedBy { it.key }
+            .joinToString(";") { e -> "${e.key}=${e.value.sorted().joinToString(",")}" }
+
+    fun decodeSeen(s: String?): Map<Long, Set<String>> = entries(s).mapNotNull { (id, v) ->
+        val keys = v.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (keys.isEmpty()) null else id to keys
+    }.toMap()
+
+    private fun entries(s: String?): List<Pair<Long, String>> =
+        s.orEmpty().split(';').mapNotNull { part ->
+            val i = part.indexOf('=')
+            if (i <= 0) return@mapNotNull null
+            val id = part.substring(0, i).trim().toLongOrNull() ?: return@mapNotNull null
+            id to part.substring(i + 1)
+        }
+}
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -46,6 +86,12 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
     val settings: StateFlow<AppSettings> = store.data
         .map { read(it) }
         .stateIn(scope, SharingStarted.Eagerly, AppSettings())
+
+    /** The stored settings only (no default placeholder before they load). */
+    val stored: Flow<AppSettings> = store.data.map { read(it) }
+
+    /** The stored settings now. */
+    suspend fun current(): AppSettings = read(store.data.first())
 
     suspend fun update(transform: (AppSettings) -> AppSettings) {
         store.edit { prefs -> write(prefs, transform(read(prefs))) }
@@ -97,6 +143,12 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         val countdown = intPreferencesKey("countdown")
         val extraWeak = booleanPreferencesKey("extra_weak_set")
         val lastBackup = longPreferencesKey("last_backup")
+        val streakReminders = booleanPreferencesKey("streak_reminders")
+        val rewardNotifications = booleanPreferencesKey("reward_notifications")
+        val reminderHour = intPreferencesKey("reminder_hour")
+        val looks = stringPreferencesKey("looks")
+        val seenBadges = stringPreferencesKey("seen_badges")
+        val askedNotifications = booleanPreferencesKey("asked_notifications")
     }
 
     private fun read(p: Preferences): AppSettings {
@@ -133,6 +185,12 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
             countdownSec = p[K.countdown] ?: s.countdownSec,
             extraWeakSet = p[K.extraWeak] ?: s.extraWeakSet,
             lastBackupAt = p[K.lastBackup] ?: s.lastBackupAt,
+            streakReminders = p[K.streakReminders] ?: s.streakReminders,
+            rewardNotifications = p[K.rewardNotifications] ?: s.rewardNotifications,
+            reminderHour = (p[K.reminderHour] ?: s.reminderHour).coerceIn(0, 23),
+            looks = SettingsCodec.decodeLooks(p[K.looks]),
+            seenBadges = SettingsCodec.decodeSeen(p[K.seenBadges]),
+            askedNotifications = p[K.askedNotifications] ?: s.askedNotifications,
         )
     }
 
@@ -163,5 +221,11 @@ class SettingsRepository(context: Context, scope: CoroutineScope) {
         p[K.countdown] = s.countdownSec
         p[K.extraWeak] = s.extraWeakSet
         p[K.lastBackup] = s.lastBackupAt
+        p[K.streakReminders] = s.streakReminders
+        p[K.rewardNotifications] = s.rewardNotifications
+        p[K.reminderHour] = s.reminderHour
+        p[K.looks] = SettingsCodec.encodeLooks(s.looks)
+        p[K.seenBadges] = SettingsCodec.encodeSeen(s.seenBadges)
+        p[K.askedNotifications] = s.askedNotifications
     }
 }

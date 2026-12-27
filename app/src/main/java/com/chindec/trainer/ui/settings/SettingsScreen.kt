@@ -50,10 +50,12 @@ import com.chindec.trainer.data.GripEntity
 import com.chindec.trainer.data.ProfileEntity
 import com.chindec.trainer.domain.DecoderConfig
 import com.chindec.trainer.domain.Endianness
+import com.chindec.trainer.ui.LocalAppActions
 import com.chindec.trainer.ui.LocalChrome
 import com.chindec.trainer.ui.LocalNav
 import com.chindec.trainer.ui.components.IntField
 import com.chindec.trainer.ui.components.LabeledSwitch
+import com.chindec.trainer.ui.components.LooksPicker
 import com.chindec.trainer.ui.components.NumberField
 import com.chindec.trainer.ui.components.Panel
 import com.chindec.trainer.ui.components.Pill
@@ -75,8 +77,12 @@ fun SettingsScreen(container: AppContainer) {
     val profiles by container.profiles.collectAsStateWithLifecycle()
     val active by container.activeProfile.collectAsStateWithLifecycle()
     val grips by remember { container.repo.observeAllGrips() }.collectAsStateWithLifecycle(emptyList())
+    val allowed by container.notificationsAllowed.collectAsStateWithLifecycle()
+    val gamification by container.gamification.collectAsStateWithLifecycle()
+    val look by container.look.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val nav = LocalNav.current
+    val system = LocalAppActions.current
     val link = LocalChrome.current.link
     fun update(f: (AppSettings) -> AppSettings) {
         scope.launch { container.settings.update(f) }
@@ -194,6 +200,17 @@ fun SettingsScreen(container: AppContainer) {
                     LabeledSwitch(stringResource(R.string.voice), settings.voiceEnabled, { v -> update { it.copy(voiceEnabled = v) } }, description = stringResource(R.string.voice_hint))
                     LabeledSwitch(stringResource(R.string.beeps), settings.soundEnabled, { v -> update { it.copy(soundEnabled = v) } })
                     LabeledSwitch(stringResource(R.string.vibration), settings.hapticsEnabled, { v -> update { it.copy(hapticsEnabled = v) } })
+                }
+            }
+            item { RemindersPanel(settings, allowed, { f -> update(f) }, system.requestNotifications) }
+            item {
+                Panel(title = stringResource(R.string.look_title)) {
+                    Text(stringResource(R.string.looks_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LooksPicker(
+                        gamification,
+                        look,
+                        onSelect = { l -> active?.id?.let { id -> scope.launch { container.rewards.setLook(id, l) } } },
+                    )
                 }
             }
             item { BackupPanel(container, settings.lastBackupAt) }

@@ -17,7 +17,9 @@ import com.chindec.trainer.data.SeedData
 import com.chindec.trainer.data.SessionEntity
 import com.chindec.trainer.data.StrengthRow
 import com.chindec.trainer.data.StrengthSummary
+import com.chindec.trainer.data.TrainingRepository
 import com.chindec.trainer.data.toSpec
+import com.chindec.trainer.domain.Achievements
 import com.chindec.trainer.domain.AnalysisParams
 import com.chindec.trainer.domain.BaselineSet
 import com.chindec.trainer.domain.Baselines
@@ -25,11 +27,13 @@ import com.chindec.trainer.domain.DecodeResult
 import com.chindec.trainer.domain.ForceAnalysis
 import com.chindec.trainer.domain.ForceSample
 import com.chindec.trainer.domain.Freshness
+import com.chindec.trainer.domain.Gamification
 import com.chindec.trainer.domain.Hand
 import com.chindec.trainer.domain.MaxTestProtocol
 import com.chindec.trainer.domain.PainStatus
 import com.chindec.trainer.domain.PlannedRep
 import com.chindec.trainer.domain.RoutinePlanner
+import com.chindec.trainer.domain.SessionRewards
 import com.chindec.trainer.domain.SessionType
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.TestPull
@@ -47,6 +51,9 @@ import com.chindec.trainer.ui.train.RunPhase
 import com.chindec.trainer.ui.train.RunnerState
 import com.chindec.trainer.ui.train.summarize
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.sin
 
 /** Deterministic sample data for screenshot tests. */
@@ -102,11 +109,58 @@ object Fixtures {
 
     class History(val sessions: List<SessionEntity>, val pulls: List<PullEntity>)
 
-    private fun buildHistory(): History {
+    /**
+     * Max holds sessions, days ago: a 70-day streak that ended two months ago (every 2–3 days), and
+     * the current one with the max tests 42, 21 and 2 days ago (43 days today).
+     */
+    private val pastRun: List<Int> = List(27) { i -> 130 - i / 2 * 5 - i % 2 * 2 }
+    private val currentRun: List<Int> = listOf(40, 38, 35, 33, 30, 28, 26, 23, 19, 16, 14, 12, 9, 7)
+    private const val EARLY_DAYS_AGO = 9
+
+    /** [today]: plus a max test this afternoon (records on half crimp). */
+    private fun buildHistory(today: Boolean = false): History {
         val sessions = ArrayList<SessionEntity>()
         val pulls = ArrayList<PullEntity>()
         var pullId = 1L
         fun gripName(id: Long) = grips.first { it.id == id }.name
+        // 12 pulls at 85 % on half and full crimp; a warm-up every fourth session.
+        fun routineSession(sid: Long, start: Long, warm: Boolean) {
+            sessions += SessionEntity(
+                id = sid, profileId = alex.id, profileName = alex.name, type = SessionType.ROUTINE.name,
+                routineId = routineId(SeedData.MAX_HOLDS), routineName = "Max holds", startedAt = start,
+                endedAt = start + 30 * 60_000L, bodyWeightKg = BW, freshness = Freshness.FRESH.name,
+                painStatus = PainStatus.GREEN.name,
+            )
+            var t = start
+            if (warm) {
+                for (pct in listOf(40.0, 60.0, 80.0)) {
+                    val kg = 45.0 * pct / 100.0
+                    pulls += PullEntity(
+                        id = pullId++, sessionId = sid, gripId = hc, gripName = gripName(hc), hand = Hand.LEFT.code,
+                        setType = SetType.WARMUP.name, setIndex = 1, timestamp = t, peakKg = kg, avgKg = kg - 0.4,
+                        durationSec = 5.0, rampSec = 1.5, holdSec = 5.0, sampleCount = 50, sampleRateHz = 10.0,
+                    )
+                    t += 30_000L
+                }
+            }
+            for (k in 0 until 12) {
+                val gid = if (k < 8) hc else fc
+                val hand = if (k % 2 == 0) Hand.LEFT else Hand.RIGHT
+                val target = (baselines.maxes[gid to hand] ?: 45.0) * 0.875
+                pulls += PullEntity(
+                    id = pullId++, sessionId = sid, gripId = gid, gripName = gripName(gid), hand = hand.code,
+                    setType = SetType.WORK.name, setIndex = k / 2 + 1, timestamp = t, peakKg = target + 0.8, avgKg = target - 0.4,
+                    durationSec = 9.0, rampSec = 1.5, holdSec = 10.0, targetKg = target, targetPctLow = 85.0, targetPctHigh = 90.0,
+                    timeInZonePct = 78.0 + k % 5 * 4.0, sampleCount = 90, sampleRateHz = 10.0,
+                )
+                t += 65_000L
+            }
+        }
+        (pastRun + currentRun).forEachIndexed { i, daysAgo ->
+            // One early morning (06:30 UTC).
+            val start = NOW - daysAgo * DAY - (if (daysAgo == EARLY_DAYS_AGO) 690 * 60_000L else 0L)
+            routineSession(300L + i, start, warm = i % 4 == 0)
+        }
         tests.forEachIndexed { i, (daysAgo, values) ->
             val sid = 100L + i
             val start = NOW - daysAgo * DAY
@@ -151,6 +205,22 @@ object Fixtures {
             )
             t += 70_000L
         }
+        if (today) {
+            val sid = 400L
+            val start = NOW - 40 * 60_000L
+            sessions += SessionEntity(
+                id = sid, profileId = alex.id, profileName = alex.name, type = SessionType.TEST.name,
+                routineId = null, routineName = null, startedAt = start, endedAt = start + 6 * 60_000L,
+                bodyWeightKg = BW, freshness = Freshness.FRESH.name, painStatus = PainStatus.GREEN.name,
+            )
+            MAX_TEST_PEAKS.forEachIndexed { k, peak ->
+                pulls += PullEntity(
+                    id = pullId++, sessionId = sid, gripId = hc, gripName = gripName(hc), hand = (if (k % 2 == 0) Hand.LEFT else Hand.RIGHT).code,
+                    setType = SetType.TEST.name, setIndex = k / 2 + 1, timestamp = start + k * 70_000L, peakKg = peak, avgKg = peak * 0.94,
+                    durationSec = 6.8, rampSec = 1.2, holdSec = 5.0, sampleCount = 68, sampleRateHz = 10.0,
+                )
+            }
+        }
         return History(sessions.sortedByDescending { it.startedAt }, pulls)
     }
 
@@ -177,6 +247,22 @@ object Fixtures {
     )
 
     val history: History = buildHistory()
+
+    // ---------------------------------------------------------------- rewards
+
+    val ZONE: ZoneId = ZoneOffset.UTC
+    val today: LocalDate = Instant.ofEpochMilli(NOW).atZone(ZONE).toLocalDate()
+
+    private fun gamificationOf(h: History): Gamification =
+        Achievements.compute(TrainingRepository.logOf(h.sessions, h.pulls), today, ZONE, TrainingRepository.gripSets(grips))
+
+    /** Streak, stats and badges of [history]: 43 days, best 70, 46 sessions. */
+    val gamification: Gamification by lazy { gamificationOf(history) }
+
+    /** What today's max test ([maxTestDone]) earned on top of [history]. */
+    val celebration: SessionRewards by lazy {
+        Achievements.rewards(gamification, gamificationOf(buildHistory(today = true)), emptySet(), ZONE).copy(askReminders = true)
+    }
 
     fun rows(b: BaselineSet = baselines): List<StrengthRow> = StrengthSummary.rows(grips, b, BW)
 
@@ -311,14 +397,19 @@ object Fixtures {
         ) to 48.9
     }
 
+    /** Today's half crimp test: left, right, left, right. */
+    private val MAX_TEST_PEAKS = listOf(45.0, 49.3, 45.9, 48.1)
+
     fun maxTestDone(ctx: Context): RunnerState {
         val s = maxTest(ctx)
-        val peaks = listOf(45.0, 49.3, 45.9, 48.1)
         return s.copy(
             index = s.reps.lastIndex, phase = RunPhase.DONE,
-            results = s.reps.mapIndexed { i, r -> result(r, peaks[i], i * 70_000L) }, elapsedSec = 4 * 60 + 40,
+            results = s.reps.mapIndexed { i, r -> result(r, MAX_TEST_PEAKS[i], i * 70_000L) }, elapsedSec = 4 * 60 + 40,
         )
     }
+
+    /** Saved: what it earned, before Done. */
+    fun maxTestRewards(ctx: Context): RunnerState = maxTestDone(ctx).copy(rewards = celebration)
 
     // ---------------------------------------------------------------- live
 

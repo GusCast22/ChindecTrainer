@@ -54,4 +54,32 @@ class StringResourcesTest {
         assertEquals("Semiarqueo (4 dedos)", es["grip_half_crimp"])
         assertEquals("Half crimp (4 fingers)", en["grip_half_crimp"])
     }
+
+    /** Every quantity string formats in both languages, whatever the count. */
+    @Test fun pluralsFormatInBothLanguages() {
+        val en = localized("en").resources
+        val es = localized("es").resources
+        val ids = R.plurals::class.java.fields.associate { f -> f.name to f.getInt(null) }
+        assertTrue(ids.size >= 14)
+        for ((name, id) in ids) {
+            val want = specs(en.getQuantityText(id, 7).toString())
+            assertEquals("$name: ES placeholders", want, specs(es.getQuantityText(id, 7).toString()))
+            val max = want.maxOfOrNull { it.first } ?: 1
+            val args = (1..max).map { i -> if ((i to "s") in want) "x" else 7 }.toTypedArray()
+            for ((lang, res) in listOf("en" to en, "es" to es)) {
+                for (q in listOf(0, 1, 2, 7, 1_000_000)) {
+                    val text = res.getQuantityText(id, q).toString()
+                    assertTrue("$name ($lang, $q): \"$text\"", want.containsAll(specs(text)))
+                    try {
+                        res.getQuantityString(id, q, *args)
+                    } catch (e: IllegalArgumentException) {
+                        fail("$name ($lang, $q) does not format: ${e.message} in \"$text\"")
+                    }
+                }
+            }
+        }
+        assertEquals("días de racha", es.getQuantityString(R.plurals.streak_label, 12, 12))
+        assertEquals("Best: 1 day", en.getQuantityString(R.plurals.streak_best_days, 1, 1))
+        assertEquals("Mejor: 3 días", es.getQuantityString(R.plurals.streak_best_days, 3, 3))
+    }
 }

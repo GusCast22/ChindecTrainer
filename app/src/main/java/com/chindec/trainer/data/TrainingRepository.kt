@@ -4,10 +4,17 @@ import androidx.room.withTransaction
 import com.chindec.trainer.domain.BaselineSet
 import com.chindec.trainer.domain.Baselines
 import com.chindec.trainer.domain.ExportRow
+import com.chindec.trainer.domain.GripSets
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.PullLog
+import com.chindec.trainer.domain.SessionLog
+import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StrengthMath
 import com.chindec.trainer.domain.TestPull
+import com.chindec.trainer.domain.TrainingLog
+import com.chindec.trainer.domain.enumOrNull
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
 class TrainingRepository(private val db: AppDatabase) {
@@ -18,6 +25,7 @@ class TrainingRepository(private val db: AppDatabase) {
 
     // Profiles
     fun observeProfiles(): Flow<List<ProfileEntity>> = profileDao.observeAll()
+    suspend fun profiles(): List<ProfileEntity> = profileDao.getAll()
     suspend fun profile(id: Long): ProfileEntity? = profileDao.get(id)
     suspend fun addProfile(name: String, bodyWeightKg: Double): Long =
         profileDao.insert(ProfileEntity(name = name, bodyWeightKg = bodyWeightKg))
@@ -68,6 +76,13 @@ class TrainingRepository(private val db: AppDatabase) {
         pulls.forEach { sessionDao.insertPull(it.copy(id = 0, sessionId = id)) }
         id
     }
+
+    /** One user's sessions and pulls (no force traces), oldest first: streaks, stats and badges. */
+    fun observeLog(profileId: Long): Flow<TrainingLog> =
+        combine(sessionDao.observeForProfile(profileId), sessionDao.observePullStats(profileId)) { s, p -> toLog(s, p) }
+
+    suspend fun log(profileId: Long): TrainingLog =
+        toLog(sessionDao.sessionsForProfile(profileId), sessionDao.pullStats(profileId))
 
     // Baselines (per profile)
     fun observeBaselines(profileId: Long): Flow<BaselineSet> =
@@ -156,6 +171,34 @@ class TrainingRepository(private val db: AppDatabase) {
 
     companion object {
         fun toTestPull(p: PullEntity) = TestPull(p.sessionId, p.gripId, Hand.fromCode(p.hand), p.peakKg, p.timestamp)
+
+        fun toLog(sessions: List<SessionEntity>, pulls: List<PullStat>): TrainingLog = TrainingLog(
+            sessions = sessions.sortedBy { it.startedAt }.map { SessionLog(it.id, it.startedAt, it.bodyWeightKg) },
+            pulls = pulls.map {
+                PullLog(
+                    sessionId = it.sessionId,
+                    gripId = it.gripId,
+                    hand = Hand.fromCode(it.hand),
+                    setType = enumOrNull<SetType>(it.setType),
+                    timestamp = it.timestamp,
+                    peakKg = it.peakKg,
+                    durationSec = it.durationSec,
+                    timeInZonePct = it.timeInZonePct,
+                )
+            },
+        )
+
+        /** [toLog] from whole pulls (tests and previews). */
+        fun logOf(sessions: List<SessionEntity>, pulls: List<PullEntity>): TrainingLog = toLog(
+            sessions,
+            pulls.map { PullStat(it.sessionId, it.gripId, it.hand, it.setType, it.timestamp, it.peakKg, it.durationSec, it.timeInZonePct) },
+        )
+
+        /** The three main grips and the two-finger ones among [grips], for badges. */
+        fun gripSets(grips: List<GripEntity>): GripSets = GripSets(
+            main = grips.filter { g -> g.presetKey?.let { it in SeedData.MAIN_GRIPS } == true }.mapTo(HashSet()) { it.id },
+            twoFinger = grips.filter { it.fingers <= 2 }.mapTo(HashSet()) { it.id },
+        )
 
         /** (sessionId, gripId) → L/R asymmetry % using the best peak of each hand in that session. */
         fun sessionAsymmetry(pulls: List<PullEntity>): Map<Pair<Long, Long>, Double> =

@@ -14,10 +14,12 @@ import com.chindec.trainer.domain.ForceAnalysis
 import com.chindec.trainer.domain.ForceSample
 import com.chindec.trainer.domain.Freshness
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.Look
 import com.chindec.trainer.domain.MaxTestProtocol
 import com.chindec.trainer.domain.PainStatus
 import com.chindec.trainer.domain.PlannedRep
 import com.chindec.trainer.domain.RoutinePlanner
+import com.chindec.trainer.domain.SessionRewards
 import com.chindec.trainer.domain.SessionType
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StepSpec
@@ -87,6 +89,8 @@ data class RunnerState(
     val warmGrips: Int = 0,
     /** Every grip is warm: the warm-up starts switched off and, switched on, covers them all again. */
     val allWarm: Boolean = false,
+    /** What saving earned (streak, badges, records), shown before closing. */
+    val rewards: SessionRewards? = null,
 ) {
     val current: PlannedRep? get() = reps.getOrNull(index)
     val next: PlannedRep? get() = reps.getOrNull(index + 1)
@@ -362,14 +366,27 @@ class RunnerViewModel(
             finishSession()
             return
         }
-        enterPhase(RunPhase.REST, rep.restAfterSec * 1000L)
         val parts = ArrayList<String>()
         if (rep.isMaxEffort && !result.skipped) {
             parts += str(R.string.tts_peak, fmt(result.peakKg, 1))
             if (result.newBest) parts += str(R.string.tts_new_best)
         }
+        // The same set with the other hand: the switch between the two hands of a set.
+        val otherHand = next.stepIndex == rep.stepIndex && next.setNumber == rep.setNumber && next.hand != rep.hand
+        if (rep.restAfterSec <= 0) {
+            // No rest (the other hand right after this one): straight to its countdown, with one
+            // utterance, since a later one would cut this one short.
+            if (next.firstInSet) {
+                parts += announcement(next, withGrip = !otherHand || next.gripId != rep.gripId)
+                announcedIndex = next.index
+            }
+            if (parts.isNotEmpty()) c.cues.speak(parts.joinToString(". "))
+            nextRep()
+            return
+        }
+        enterPhase(RunPhase.REST, rep.restAfterSec * 1000L)
         if (rep.restAfterSec >= SPEAK_REST_MIN_SEC) {
-            parts += str(if (next.gripId == rep.gripId && next.hand != rep.hand) R.string.tts_switch_hands else R.string.tts_rest)
+            parts += str(if (otherHand && next.gripId == rep.gripId) R.string.tts_switch_hands else R.string.tts_rest)
             parts += announcement(next)
             announcedIndex = next.index
         }
@@ -392,8 +409,11 @@ class RunnerViewModel(
         c.cues.speak(str(R.string.tts_done))
     }
 
-    /** "Left hand. Half crimp. 39 kilos" (or "max effort" / "% effort" when no max is known). */
-    private fun announcement(rep: PlannedRep): String {
+    /**
+     * "Left hand. Half crimp. 39 kilos" (or "max effort" / "% effort" when no max is known);
+     * without the grip when it doesn't change.
+     */
+    private fun announcement(rep: PlannedRep, withGrip: Boolean = true): String {
         val hand = str(if (rep.hand == Hand.LEFT) R.string.tts_left_hand else R.string.tts_right_hand)
         val mid = rep.targetMidKg?.let { roundHalf(it) }
         val target = when {
@@ -401,7 +421,7 @@ class RunnerViewModel(
             mid != null -> str(R.string.tts_kilos, fmt(mid, if (mid % 1.0 == 0.0) 0 else 1))
             else -> str(R.string.tts_pct_effort, ((rep.pctLow + rep.pctHigh) / 2).roundToInt())
         }
-        return "$hand. ${rep.gripName}. $target"
+        return if (withGrip) "$hand. ${rep.gripName}. $target" else "$hand. $target"
     }
 
     private fun onSample(s: ForceSample) {
@@ -457,12 +477,14 @@ class RunnerViewModel(
 
     fun save(freshness: Freshness?, pain: PainStatus?, notes: String) {
         val st = _state.value
-        if (st.saving || st.finished) return
+        if (st.saving || st.finished || st.rewards != null) return
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             val profile = c.activeProfile.value
             val kept = st.results.filter { !it.skipped && it.samples.isNotEmpty() && it.peakKg >= MIN_SAVE_KG }
-            if (profile != null && kept.isNotEmpty()) {
+            val earned: SessionRewards? = if (profile != null && kept.isNotEmpty()) {
+                // Streak, badges and records before this session, to tell what it earned.
+                val before = runCatching { c.rewards.snapshot(profile.id) }.getOrNull()
                 val grips = c.repo.allGrips().associateBy { it.id }
                 val session = SessionEntity(
                     profileId = profile.id,
@@ -505,9 +527,29 @@ class RunnerViewModel(
                     )
                 }
                 c.repo.saveSession(session, pulls)
+                before?.let { b -> runCatching { c.rewards.afterSave(profile.id, b) }.getOrNull() }
+            } else {
+                null
             }
-            _state.update { it.copy(saving = false, finished = true) }
+            val shown = earned?.takeIf { it.worthShowing }?.let { r ->
+                // Offer reminders once, with the first rewards, when notifications are off.
+                val s = c.settings.current()
+                val ask = !c.notificationsAllowed.value && (s.streakReminders || s.rewardNotifications) && !s.askedNotifications
+                if (ask) c.settings.update { it.copy(askedNotifications = true) }
+                r.copy(askReminders = ask)
+            }
+            _state.update { if (shown != null) it.copy(saving = false, rewards = shown) else it.copy(saving = false, finished = true) }
         }
+    }
+
+    /** Leaves the rewards screen: the session is saved, so this closes the runner. */
+    fun closeRewards() {
+        _state.update { it.copy(finished = true) }
+    }
+
+    fun useLook(look: Look) {
+        val id = c.activeProfile.value?.id ?: return
+        viewModelScope.launch { c.rewards.setLook(id, look) }
     }
 
     fun discard() {

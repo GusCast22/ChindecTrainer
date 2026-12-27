@@ -378,4 +378,182 @@
     <string name="warmup_toggle_hint">Tirones progresivos por mano en cada agarre de esta sesión: 40 → 60 → 80 %% de tu máximo (bidedos 50 → 70 %%). +%1$d tirones, ~%2$d min. Antes, 5–10 min de calentamiento general.</string>
     <string name="warmup_toggle_hint_some_warm">Se omiten los agarres con los que has tirado fuerte en los últimos 30 min.</string>
     <string name="warmup_toggle_hint_warm">Has tirado fuerte con estos agarres en los últimos 30 min: ya están calientes. Actívalo para calentar otra vez: +%1$d tirones, ~%2$d min.</string>
+
+    <!-- Rachas, insignias, aspectos y recordatorios (2.5) -->
+    <string name="rewards_title">Racha e insignias</string>
+    <string name="streak_none">Entrena hoy para empezar una racha. Los días de descanso cuentan: hasta 2 seguidos entre sesiones.</string>
+    <string name="streak_trained">Entrenado hoy. Vuelve a entrenar como tarde el %1$s para mantenerla.</string>
+    <string name="streak_last_day">Último día: entrena hoy para mantenerla.</string>
+    <string name="streak_rest_tomorrow">Día de descanso. Entrena como tarde mañana para mantenerla.</string>
+    <string name="streak_rest_by">Día de descanso. Entrena como tarde el %1$s para mantenerla.</string>
+    <string name="streak_rule">Cada día cuenta, también los de descanso, siempre que entrenes al menos cada tres días.</string>
+    <string name="streak_started">Nueva racha en marcha</string>
+    <string name="streak_kept">Racha mantenida</string>
+    <string name="streak_best_yet">Tu racha más larga</string>
+    <string name="session_saved">Sesión guardada</string>
+    <string name="badges">Insignias</string>
+    <string name="badges_count">%1$d de %2$d insignias</string>
+    <string name="new_badges_dot">Insignias nuevas</string>
+    <string name="badge_progress_days">%1$d / %2$d días</string>
+    <string name="badge_earned_on">Conseguida el %1$s</string>
+    <string name="badge_locked">Aún sin conseguir</string>
+    <string name="badge_unlocks_look">Desbloquea el aspecto %1$s.</string>
+    <string name="record_previous">Antes %1$s kg</string>
+    <string name="record_first">Primer máximo en este agarre</string>
+    <string name="records">Récords</string>
+    <string name="records_hint">El mejor test de máximo de cada mano y cuánto ha crecido desde el primero.</string>
+    <string name="look_new_hint">Pruébalo ahora o elígelo luego en Ajustes.</string>
+    <string name="look_in_use">En uso</string>
+    <string name="action_use_look">Usar</string>
+    <string name="action_done">Hecho</string>
+    <string name="action_see_all">Ver todas</string>
+    <string name="action_allow">Permitir</string>
+    <string name="action_turn_on_reminders">Activar recordatorios</string>
+    <string name="reminders_ask_title">Que no se rompa la racha</string>
+    <string name="reminders_ask_text">Recibe un aviso el último día antes de que se rompa tu racha, y cuando desbloquees una insignia.</string>
+    <string name="reminders_on">Recordatorios activados</string>
+    <string name="training_log">Registro de entrenamiento</string>
+    <string name="training_calendar">Calendario de entrenamiento</string>
+    <string name="under_tension">Bajo tensión</string>
+    <string name="week_summary">Esta semana: %1$s, %2$s, %3$s bajo tensión.</string>
+    <string name="look_title">Aspecto</string>
+    <string name="looks_title">Aspectos</string>
+    <string name="looks_hint">Cada aspecto es una roca de escalada. La pizarra es tuya desde el principio; las insignias desbloquean el resto.</string>
+    <string name="look_slate">Pizarra</string>
+    <string name="look_granite">Granito</string>
+    <string name="look_sandstone">Arenisca</string>
+    <string name="look_limestone">Caliza</string>
+    <string name="look_conglomerate">Conglomerado</string>
+    <string name="look_basalt">Basalto</string>
+    <string name="look_quartzite">Cuarcita</string>
+    <string name="reminders">Recordatorios</string>
+    <string name="streak_reminders">Recordatorio de racha</string>
+    <string name="streak_reminders_hint">El último día para mantener tu racha, si aún no has entrenado.</string>
+    <string name="reward_notifications">Insignias y resumen semanal</string>
+    <string name="reward_notifications_hint">Cuando desbloqueas una insignia en un día de descanso, y cómo fue la semana cada domingo.</string>
+    <string name="reminder_time">Hora</string>
+    <string name="notifications_off_title">Las notificaciones están desactivadas</string>
+    <string name="notifications_off_text">Permite las notificaciones de esta app para recibir recordatorios.</string>
+    <string name="channel_streak">Recordatorios de racha</string>
+    <string name="channel_streak_desc">El último día para mantener una racha</string>
+    <string name="channel_rewards">Insignias y resumen semanal</string>
+    <string name="channel_rewards_desc">Insignias desbloqueadas en días de descanso y un resumen cada domingo</string>
+    <string name="notif_streak_text">Hoy es el último día. Con una sesión corta la mantienes.</string>
+    <string name="notif_badge_title">Insignia desbloqueada: %1$s</string>
+    <string name="notif_look_unlocked">Nuevo aspecto para probar: %1$s.</string>
+    <string name="notif_week_title">Tu semana</string>
+    <string name="notif_week_text">%1$s y %2$s, %3$s bajo tensión.</string>
+    <string name="plan_back_to_back">Las dos manos seguidas y luego %1$s de descanso</string>
+    <string name="plan_back_to_back_only">Las dos manos seguidas</string>
+    <string name="badge_group_streak">Rachas</string>
+    <string name="badge_group_sessions">Sesiones</string>
+    <string name="badge_group_volume">Volumen</string>
+    <string name="badge_group_strength">Fuerza</string>
+    <string name="badge_group_habits">Hábitos</string>
+    <string name="badge_streak_7">Racha de 7 días</string>
+    <string name="badge_streak_7_desc">Mantén una racha 7 días. Los días de descanso cuentan.</string>
+    <string name="badge_streak_30">Racha de 30 días</string>
+    <string name="badge_streak_30_desc">Mantén una racha 30 días.</string>
+    <string name="badge_streak_100">Racha de 100 días</string>
+    <string name="badge_streak_100_desc">Mantén una racha 100 días.</string>
+    <string name="badge_streak_365">Racha de 365 días</string>
+    <string name="badge_streak_365_desc">Un año entero sin romper la racha.</string>
+    <string name="badge_first_session">Primera sesión</string>
+    <string name="badge_first_session_desc">Guarda tu primera sesión.</string>
+    <string name="badge_sessions_10">10 sesiones</string>
+    <string name="badge_sessions_10_desc">Guarda 10 sesiones.</string>
+    <string name="badge_sessions_50">50 sesiones</string>
+    <string name="badge_sessions_50_desc">Guarda 50 sesiones.</string>
+    <string name="badge_sessions_100">100 sesiones</string>
+    <string name="badge_sessions_100_desc">Guarda 100 sesiones.</string>
+    <string name="badge_tut_10m">10 min bajo tensión</string>
+    <string name="badge_tut_10m_desc">10 minutos de tirones en total.</string>
+    <string name="badge_tut_1h">1 hora bajo tensión</string>
+    <string name="badge_tut_1h_desc">Una hora de tirones en total.</string>
+    <string name="badge_tut_5h">5 horas bajo tensión</string>
+    <string name="badge_tut_5h_desc">5 horas de tirones en total.</string>
+    <string name="badge_pulls_1000">1000 tirones</string>
+    <string name="badge_pulls_1000_desc">Guarda 1000 tirones.</string>
+    <string name="badge_first_test">Primer test de máximo</string>
+    <string name="badge_first_test_desc">Mide tu máximo en cualquier agarre.</string>
+    <string name="badge_main_grips">Los tres agarres</string>
+    <string name="badge_main_grips_desc">Mide tu máximo en semiarqueo, arqueo completo y tridedo extensión.</string>
+    <string name="badge_two_fingers">Bidedos</string>
+    <string name="badge_two_fingers_desc">Mide tu máximo en un agarre de dos dedos.</string>
+    <string name="badge_gain_5" formatted="false">+5 % más fuerte</string>
+    <string name="badge_gain_5_desc" formatted="false">Supera en un 5 % el primer test de máximo de un agarre y mano.</string>
+    <string name="badge_gain_10" formatted="false">+10 % más fuerte</string>
+    <string name="badge_gain_10_desc" formatted="false">Supera en un 10 % el primer test de máximo de un agarre y mano.</string>
+    <string name="badge_gain_20" formatted="false">+20 % más fuerte</string>
+    <string name="badge_gain_20_desc" formatted="false">Supera en un 20 % el primer test de máximo de un agarre y mano.</string>
+    <string name="badge_bw_50">Medio peso</string>
+    <string name="badge_bw_50_desc">Tira de la mitad de tu peso con una mano en un test de máximo.</string>
+    <string name="badge_bw_75">Tres cuartos</string>
+    <string name="badge_bw_75_desc" formatted="false">Tira del 75 % de tu peso con una mano en un test de máximo.</string>
+    <string name="badge_bw_100">Tu propio peso</string>
+    <string name="badge_bw_100_desc">Tira de todo tu peso con una mano en un test de máximo.</string>
+    <string name="badge_balanced">Equilibrio</string>
+    <string name="badge_balanced_desc" formatted="false">Las dos manos a menos de un 5 % entre sí en un test de máximo.</string>
+    <string name="badge_on_target">En el blanco</string>
+    <string name="badge_on_target_desc" formatted="false">El 90 % del tiempo en la zona objetivo, de media, en una sesión de 6 tirones o más.</string>
+    <string name="badge_warmups_10">Siempre calientas</string>
+    <string name="badge_warmups_10_desc">Calienta en 10 sesiones.</string>
+    <string name="badge_early_bird">Madrugador</string>
+    <string name="badge_early_bird_desc">Empieza una sesión antes de las 8 de la mañana.</string>
+    <plurals name="streak_label">
+        <item quantity="one">día de racha</item>
+        <item quantity="other">días de racha</item>
+    </plurals>
+    <plurals name="streak_best_days">
+        <item quantity="one">Mejor: %1$d día</item>
+        <item quantity="other">Mejor: %1$d días</item>
+    </plurals>
+    <plurals name="streak_over">
+        <item quantity="one">Tu racha terminó. Mejor: %1$d día. Entrena hoy para empezar otra.</item>
+        <item quantity="other">Tu racha terminó. Mejor: %1$d días. Entrena hoy para empezar otra.</item>
+    </plurals>
+    <plurals name="new_badges">
+        <item quantity="one">%1$d nueva</item>
+        <item quantity="other">%1$d nuevas</item>
+    </plurals>
+    <plurals name="badges_unlocked">
+        <item quantity="one">%1$d insignia desbloqueada</item>
+        <item quantity="other">%1$d insignias desbloqueadas</item>
+    </plurals>
+    <plurals name="new_records">
+        <item quantity="one">%1$d nuevo récord</item>
+        <item quantity="other">%1$d nuevos récords</item>
+    </plurals>
+    <plurals name="new_looks">
+        <item quantity="one">%1$d aspecto nuevo</item>
+        <item quantity="other">%1$d aspectos nuevos</item>
+    </plurals>
+    <plurals name="calendar_caption">
+        <item quantity="one">%1$d día entrenado en las últimas %2$d semanas</item>
+        <item quantity="other">%1$d días entrenados en las últimas %2$d semanas</item>
+    </plurals>
+    <plurals name="n_sessions">
+        <item quantity="one">%1$d sesión</item>
+        <item quantity="other">%1$d sesiones</item>
+    </plurals>
+    <plurals name="n_pulls">
+        <item quantity="one">%1$d tirón</item>
+        <item quantity="other">%1$d tirones</item>
+    </plurals>
+    <plurals name="n_days">
+        <item quantity="one">en %1$d día</item>
+        <item quantity="other">en %1$d días</item>
+    </plurals>
+    <plurals name="notif_streak_title">
+        <item quantity="one">Mantén tu racha de %1$d día</item>
+        <item quantity="other">Mantén tu racha de %1$d días</item>
+    </plurals>
+    <plurals name="notif_badges_title">
+        <item quantity="one">%1$d insignia desbloqueada</item>
+        <item quantity="other">%1$d insignias desbloqueadas</item>
+    </plurals>
+    <plurals name="notif_week_streak">
+        <item quantity="one">Racha: %1$d día.</item>
+        <item quantity="other">Racha: %1$d días.</item>
+    </plurals>
 </resources>

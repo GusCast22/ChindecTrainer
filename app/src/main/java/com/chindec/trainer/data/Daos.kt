@@ -16,6 +16,9 @@ interface ProfileDao {
     @Query("SELECT * FROM profiles WHERE id = :id")
     suspend fun get(id: Long): ProfileEntity?
 
+    @Query("SELECT * FROM profiles ORDER BY name")
+    suspend fun getAll(): List<ProfileEntity>
+
     @Query("SELECT COUNT(*) FROM profiles")
     suspend fun count(): Int
 
@@ -136,6 +139,25 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE profileId = :profileId ORDER BY startedAt DESC")
     fun observeForProfile(profileId: Long): Flow<List<SessionEntity>>
 
+    @Query("SELECT * FROM sessions WHERE profileId = :profileId ORDER BY startedAt")
+    suspend fun sessionsForProfile(profileId: Long): List<SessionEntity>
+
+    @Query(
+        "SELECT p.sessionId AS sessionId, p.gripId AS gripId, p.hand AS hand, p.setType AS setType, " +
+            "p.timestamp AS timestamp, p.peakKg AS peakKg, p.durationSec AS durationSec, " +
+            "p.timeInZonePct AS timeInZonePct FROM pulls p JOIN sessions s ON p.sessionId = s.id " +
+            "WHERE s.profileId = :profileId ORDER BY p.timestamp",
+    )
+    fun observePullStats(profileId: Long): Flow<List<PullStat>>
+
+    @Query(
+        "SELECT p.sessionId AS sessionId, p.gripId AS gripId, p.hand AS hand, p.setType AS setType, " +
+            "p.timestamp AS timestamp, p.peakKg AS peakKg, p.durationSec AS durationSec, " +
+            "p.timeInZonePct AS timeInZonePct FROM pulls p JOIN sessions s ON p.sessionId = s.id " +
+            "WHERE s.profileId = :profileId ORDER BY p.timestamp",
+    )
+    suspend fun pullStats(profileId: Long): List<PullStat>
+
     @Insert
     suspend fun insertPull(p: PullEntity): Long
 
@@ -172,3 +194,15 @@ interface SessionDao {
     )
     suspend fun testPullsForProfile(profileId: Long): List<PullEntity>
 }
+
+/** A pull without its force trace: what streaks, stats and badges read (not a table). */
+data class PullStat(
+    val sessionId: Long,
+    val gripId: Long,
+    val hand: String,
+    val setType: String,
+    val timestamp: Long,
+    val peakKg: Double,
+    val durationSec: Double,
+    val timeInZonePct: Double?,
+)

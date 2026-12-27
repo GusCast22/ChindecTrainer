@@ -132,6 +132,29 @@ class PresetsTest {
         }
     }
 
+    /**
+     * One hand's set, straight into the other hand's (only the countdown between), then one rest
+     * for both: every built-in routine but the 40 % holds, which alternate pull by pull.
+     */
+    @Test fun handsGoBackToBackThenRestTogether() {
+        for (p in SeedData.presets.filter { it.key != SeedData.LIGHT }) {
+            for (warmup in listOf(false, true)) {
+                val r = reps(p.key, warmup)
+                r.zipWithNext().forEach { (a, b) ->
+                    if (a.repNumber < a.repsPerSet) return@forEach // on / off reps inside a set
+                    val sameSet = a.stepIndex == b.stepIndex && a.setNumber == b.setNumber
+                    if (sameSet) {
+                        assertTrue("${p.key}: ${a.hand} then ${b.hand}", a.hand != b.hand)
+                        assertEquals("${p.key}: no rest between hands", 0, a.restAfterSec)
+                        assertTrue("${p.key}: countdown before the second hand", b.firstInSet)
+                    } else {
+                        assertTrue("${p.key}: rest after both hands", a.restAfterSec > 0)
+                    }
+                }
+            }
+        }
+    }
+
     /** Two-finger grips: fewer sets and no more intensity than 3–4 finger work; crimps lighter than open. */
     @Test fun twoFingerAndCrimpWorkGetLessVolumeAndLoad() {
         for (p in SeedData.presets) {

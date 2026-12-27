@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -17,15 +19,22 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.chindec.trainer.R
 import com.chindec.trainer.data.AppSettings
 import com.chindec.trainer.data.SeedData
+import com.chindec.trainer.domain.Badge
 import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.domain.Look
+import com.chindec.trainer.ui.components.LooksPicker
+import com.chindec.trainer.ui.components.Panel
 import com.chindec.trainer.ui.components.ScreenScaffold
 import com.chindec.trainer.ui.live.LiveActions
 import com.chindec.trainer.ui.live.LiveContent
 import com.chindec.trainer.ui.progress.ProgressActions
 import com.chindec.trainer.ui.progress.ProgressContent
+import com.chindec.trainer.ui.progress.RewardsActions
+import com.chindec.trainer.ui.progress.RewardsContent
 import com.chindec.trainer.ui.settings.BackupPanelContent
 import com.chindec.trainer.ui.settings.InspectorActions
 import com.chindec.trainer.ui.settings.InspectorContent
+import com.chindec.trainer.ui.settings.RemindersPanel
 import com.chindec.trainer.ui.theme.ChindecTheme
 import com.chindec.trainer.ui.train.RunPhase
 import com.chindec.trainer.ui.train.RunnerActions
@@ -58,9 +67,15 @@ class ScreenshotTest {
 
     private val ctx: Context get() = ApplicationProvider.getApplicationContext()
 
-    private fun shot(name: String, dark: Boolean = true, chrome: Chrome = Fixtures.chrome, content: @Composable () -> Unit) {
+    private fun shot(
+        name: String,
+        dark: Boolean = true,
+        chrome: Chrome = Fixtures.chrome,
+        look: Look = Look.SLATE,
+        content: @Composable () -> Unit,
+    ) {
         compose.setContent {
-            ChindecTheme(darkTheme = dark) {
+            ChindecTheme(darkTheme = dark, look = look) {
                 CompositionLocalProvider(LocalChrome provides chrome) { content() }
             }
         }
@@ -200,6 +215,70 @@ class ScreenshotTest {
     @Test
     fun backup() = shot("15_backup") { Backup() }
 
+    // ---------------------------------------------------------------- rewards
+
+    /** New badges the user hasn't looked at yet. */
+    private val unseen = setOf(Badge.GAIN_10, Badge.EARLY_BIRD)
+
+    @Composable
+    private fun TrainWithStreak() {
+        TrainContent(
+            Fixtures.alex.name, Fixtures.rows(), Fixtures.summaries(), Fixtures.link, TrainActions(), Fixtures.NOW,
+            gamification = Fixtures.gamification, newBadges = unseen.size,
+        )
+    }
+
+    @Composable
+    private fun ProgressWithStats() {
+        val h = Fixtures.history
+        ProgressContent(
+            Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW,
+            gamification = Fixtures.gamification, newBadges = unseen.size,
+        )
+    }
+
+    @Composable
+    private fun Reminders(allowed: Boolean) {
+        ScreenScaffold(title = stringResource(R.string.tab_settings)) { pad ->
+            Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                RemindersPanel(AppSettings(), allowed = allowed, onUpdate = {}, onAllow = {})
+                Panel(title = stringResource(R.string.look_title)) {
+                    Text(stringResource(R.string.looks_hint), style = MaterialTheme.typography.bodySmall)
+                    LooksPicker(Fixtures.gamification, Look.SLATE, onSelect = {})
+                }
+            }
+        }
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun train_streak() = shot("30_train_streak") { TrainWithStreak() }
+
+    @Test @Config(qualifiers = TALL)
+    fun progress_stats() = shot("31_progress_stats") { ProgressWithStats() }
+
+    @Test @Config(qualifiers = TALL)
+    fun rewards() = shot("32_rewards") { RewardsContent(Fixtures.gamification, Look.SLATE, unseen, RewardsActions()) }
+
+    @Test @Config(qualifiers = TALL)
+    fun celebration() {
+        val state = Fixtures.maxTestRewards(ctx)
+        shot("33_celebration") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun reminders() = shot("34_reminders") { Reminders(allowed = false) }
+
+    @Test
+    fun train_sandstone_light() = shot("35_train_sandstone_light", dark = false, look = Look.SANDSTONE) { TrainWithStreak() }
+
+    @Test
+    fun train_basalt() = shot("36_train_basalt", look = Look.BASALT) { TrainWithStreak() }
+
+    @Test
+    fun progress_conglomerate_light() = shot("37_progress_conglomerate_light", dark = false, look = Look.CONGLOMERATE) {
+        ProgressWithStats()
+    }
+
     // ---------------------------------------------------------------- Spanish
 
     @Test @Config(qualifiers = TALL_ES)
@@ -239,6 +318,21 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = PHONE_ES)
     fun backup_es() = shot("27_backup_es", dark = false) { Backup() }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun rewards_es() = shot("38_rewards_es", dark = false) { RewardsContent(Fixtures.gamification, Look.SLATE, unseen, RewardsActions()) }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun celebration_es() {
+        val state = Fixtures.maxTestRewards(ctx)
+        shot("39_celebration_es", dark = false) { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun progress_stats_es() = shot("40_progress_stats_es") { ProgressWithStats() }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun train_streak_es() = shot("41_train_streak_es", dark = false) { TrainWithStreak() }
 
     @Test @Config(qualifiers = PHONE_ES)
     fun runner_rest_es() {

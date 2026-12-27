@@ -59,10 +59,12 @@ import com.chindec.trainer.R
 import com.chindec.trainer.ble.LinkState
 import com.chindec.trainer.domain.Freshness
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.Look
 import com.chindec.trainer.domain.PainStatus
 import com.chindec.trainer.domain.PlannedRep
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StrengthMath
+import com.chindec.trainer.ui.LocalAppActions
 import com.chindec.trainer.ui.LocalChrome
 import com.chindec.trainer.ui.LocalNav
 import com.chindec.trainer.ui.common.CheckInFields
@@ -101,6 +103,9 @@ class RunnerActions(
     val onWarmup: (Boolean) -> Unit = {},
     val onTestGrip: (Long) -> Unit = {},
     val onBack: () -> Unit = {},
+    val onCloseRewards: () -> Unit = {},
+    val onUseLook: (Look) -> Unit = {},
+    val onEnableReminders: () -> Unit = {},
 )
 
 @Composable
@@ -108,16 +113,25 @@ fun RunnerScreen(container: AppContainer, routineId: Long?, testGripId: Long?, o
     val vm: RunnerViewModel = viewModel(key = "run-$routineId-$testGripId") { RunnerViewModel(container, routineId, testGripId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val liveKg by container.force.liveKg.collectAsStateWithLifecycle()
+    val look by container.look.collectAsStateWithLifecycle()
+    val remindersOn by container.notificationsAllowed.collectAsStateWithLifecycle()
     val nav = LocalNav.current
+    val system = LocalAppActions.current
     var confirmExit by remember { mutableStateOf(false) }
     LaunchedEffect(state.finished) { if (state.finished) onClose() }
-    val needsConfirm = state.running || (state.phase == RunPhase.DONE && !state.finished && state.results.any { !it.skipped })
+    val celebrating = state.rewards != null
+    val needsConfirm = !celebrating &&
+        (state.running || (state.phase == RunPhase.DONE && !state.finished && state.results.any { !it.skipped }))
     BackHandler(enabled = needsConfirm) { confirmExit = true }
+    // The session is saved by then: back just leaves.
+    BackHandler(enabled = celebrating) { vm.closeRewards() }
     KeepScreenOn()
     RunnerContent(
         state = state,
         liveKg = liveKg,
         link = LocalChrome.current.link,
+        look = look,
+        remindersOn = remindersOn,
         actions = RunnerActions(
             onStart = vm::start,
             onPause = vm::pause,
@@ -129,7 +143,16 @@ fun RunnerScreen(container: AppContainer, routineId: Long?, testGripId: Long?, o
             onLoad = vm::setLoadFactor,
             onWarmup = vm::setWarmup,
             onTestGrip = { nav.testGrip(it) },
-            onBack = { if (needsConfirm) confirmExit = true else onClose() },
+            onBack = {
+                when {
+                    celebrating -> vm.closeRewards()
+                    needsConfirm -> confirmExit = true
+                    else -> onClose()
+                }
+            },
+            onCloseRewards = vm::closeRewards,
+            onUseLook = vm::useLook,
+            onEnableReminders = system.requestNotifications,
         ),
     )
     if (confirmExit) {
@@ -186,7 +209,14 @@ fun zoneColor(rep: PlannedRep, kg: Double?): Color {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RunnerContent(state: RunnerState, liveKg: Double?, link: LinkState, actions: RunnerActions) {
+fun RunnerContent(
+    state: RunnerState,
+    liveKg: Double?,
+    link: LinkState,
+    actions: RunnerActions,
+    look: Look = Look.SLATE,
+    remindersOn: Boolean = false,
+) {
     val tint = phaseColor(state, liveKg)
     val active = !state.loading && !state.notFound && state.phase != RunPhase.SETUP && state.phase != RunPhase.DONE
     // The screen is the timer: the phase color fills it and drains as the phase runs out.
@@ -212,6 +242,13 @@ fun RunnerContent(state: RunnerState, liveKg: Double?, link: LinkState, actions:
                 state.loading -> Unit
                 state.notFound -> EmptyNote(stringResource(R.string.routine_not_found))
                 state.phase == RunPhase.SETUP -> RunnerSetup(state, link, actions)
+                state.rewards != null -> RewardsCelebration(
+                    rewards = state.rewards,
+                    gripNames = state.reps.associate { it.gripId to it.gripName },
+                    look = look,
+                    remindersOn = remindersOn,
+                    actions = actions,
+                )
                 state.phase == RunPhase.DONE -> RunnerSummary(state, actions)
                 else -> RunnerActive(state, liveKg, tint, actions)
             }
@@ -350,6 +387,21 @@ private fun PlanPreview(reps: List<PlannedRep>) {
                 else -> stringResource(R.string.pct_range, fmt(first.pctLow, 0), fmt(first.pctHigh, 0))
             }
             Text("$structure · $intensity", style = MaterialTheme.typography.bodyMedium)
+            // Both hands one after the other (only the countdown between), then the set's rest.
+            val hands = main.map { it.hand }.distinct()
+            val firstOfSet = main.lastOrNull { it.setNumber == 1 && it.hand == firstHand }
+            if (hands.size == 2 && firstOfSet != null && firstOfSet.restAfterSec == 0) {
+                val after = main.lastOrNull { it.setNumber == 1 && it.hand != firstHand }?.restAfterSec ?: 0
+                Text(
+                    if (sets > 1 && after > 0) {
+                        stringResource(R.string.plan_back_to_back, if (after < 60) "$after s" else fmtClock(after) + " min")
+                    } else {
+                        stringResource(R.string.plan_back_to_back_only)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             main.map { it.hand }.distinct().forEach { hand ->
                 val hr = main.filter { it.hand == hand }
                 val low = hr.mapNotNull { it.targetLowKg }.minOrNull()
@@ -469,7 +521,12 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
             }
 
             val last = state.lastResult
-            if (resting && last != null) LastPullCard(last)
+            if (resting && last != null) {
+                // Each hand's latest pull of the set just done (both, when they pulled back to back).
+                state.results.filter { it.rep.stepIndex == last.rep.stepIndex && it.rep.setNumber == last.rep.setNumber }
+                    .groupBy { it.rep.hand }.values.map { it.last() }.sortedBy { it.rep.index }
+                    .forEach { LastPullCard(it) }
+            }
         }
         RunnerControls(state, resting, actions)
     }
@@ -597,7 +654,7 @@ private fun TargetLine(state: RunnerState, rep: PlannedRep) {
 
 @Composable
 private fun LastPullCard(r: RepResult) {
-    Panel(title = stringResource(R.string.last_pull)) {
+    Panel(title = stringResource(R.string.last_pull), trailing = { HandBadge(r.rep.hand, size = 24.dp) }) {
         if (r.skipped) {
             Text(stringResource(R.string.pull_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {

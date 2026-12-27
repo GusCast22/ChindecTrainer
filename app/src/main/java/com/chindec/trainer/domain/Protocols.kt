@@ -4,14 +4,15 @@ package com.chindec.trainer.domain
  * Parameters of the guided max strength test, shared by the max test presets and the
  * single-grip quick test. One hand at a time, best of 2 attempts per hand (Devise et al. 2022:
  * 6 s one-hand max pulls, best of two), ≥2 min between attempts with the same hand
- * (Gilmore et al. 2024 used 2 min between max attempts).
+ * (Gilmore et al. 2024 used 2 min between max attempts). The second hand pulls right after the
+ * first (only the countdown between), then both rest.
  */
 object MaxTestProtocol {
     const val ATTEMPTS = 2
     const val RAMP_SEC = 1.5
     const val HOLD_SEC = 5.0
-    const val SWITCH_SEC = 60
-    const val REST_SEC = 60
+    const val SWITCH_SEC = 0
+    const val REST_SEC = 120
 
     fun step(gripId: Long, gripName: String): StepSpec = StepSpec(
         gripId = gripId,
@@ -39,8 +40,8 @@ object MaxTestProtocol {
 object WarmupProtocol {
     const val RAMP_SEC = 1.5
     const val HOLD_SEC = 5.0
-    const val SWITCH_SEC = 10
-    const val REST_SEC = 15
+    const val SWITCH_SEC = 0
+    const val REST_SEC = 25
     /** Rest after the last warm-up pull, before the first pull of the session. */
     const val TRANSITION_SEC = 60
     val PROGRESSION = listOf(40.0, 60.0, 80.0)
