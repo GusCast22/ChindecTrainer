@@ -83,6 +83,10 @@ data class RunnerState(
     val includeWarmup: Boolean = false,
     val warmupPulls: Int = 0,
     val warmupSec: Int = 0,
+    /** Grips of this session the user pulled hard on in the last 30 min: left out of the warm-up. */
+    val warmGrips: Int = 0,
+    /** Every grip is warm: the warm-up starts switched off and, switched on, covers them all again. */
+    val allWarm: Boolean = false,
 ) {
     val current: PlannedRep? get() = reps.getOrNull(index)
     val next: PlannedRep? get() = reps.getOrNull(index + 1)
@@ -113,7 +117,11 @@ class RunnerViewModel(
     private var routine: RoutineEntity? = null
     /** The routine's own steps; the warm-up is added in front when switched on. */
     private var baseSpecs: List<StepSpec> = emptyList()
+    /** Warm-up for every grip of the session, and what the switch adds: the grips not warm yet. */
+    private var fullWarmup: List<StepSpec> = emptyList()
     private var warmupSpecs: List<StepSpec> = emptyList()
+    /** The user [warmupSpecs] was planned for. */
+    private var warmupProfileId: Long? = null
     private var ticker: Job? = null
     private var phaseStartMs = 0L
     private var pausedAtMs = 0L
@@ -132,8 +140,11 @@ class RunnerViewModel(
         viewModelScope.launch {
             // While setting up, follow the selected user (name, body weight) and their maxes:
             // switching user re-scales the plan even when both have the same (or no) maxes.
-            combine(c.activeProfile, c.baselines) { p, b -> p to b }.collect {
-                if (_state.value.phase == RunPhase.SETUP && baseSpecs.isNotEmpty()) replan()
+            combine(c.activeProfile, c.baselines) { p, b -> p to b }.collect { (p, _) ->
+                if (_state.value.phase == RunPhase.SETUP && baseSpecs.isNotEmpty()) {
+                    if (p?.id != warmupProfileId) planWarmup()
+                    replan()
+                }
             }
         }
     }
@@ -169,17 +180,33 @@ class RunnerViewModel(
             _state.update { it.copy(loading = false, title = c.app.routineTitleOf(r), description = desc) }
         }
         val canWarmUp = baseSpecs.isNotEmpty() && baseSpecs.none { it.setType == SetType.WARMUP }
-        warmupSpecs = if (canWarmUp) WarmupProtocol.steps(baseSpecs) { id -> grips[id]?.fingers } else emptyList()
+        fullWarmup = if (canWarmUp) WarmupProtocol.steps(baseSpecs) { id -> grips[id]?.fingers } else emptyList()
+        _state.update { it.copy(warmupAvailable = canWarmUp) }
+        planWarmup()
+        replan()
+    }
+
+    /**
+     * What the warm-up switch adds for the selected user, and whether it starts on: grips they
+     * pulled hard on in the last 30 min are left out; with every grip warm it starts off.
+     */
+    private fun planWarmup() {
+        val profileId = c.activeProfile.value?.id
+        warmupProfileId = profileId
+        if (fullWarmup.isEmpty()) return
+        val warm = c.warmGrips.warm(profileId, now())
+        val cold = fullWarmup.filter { it.gripId !in warm }
+        warmupSpecs = cold.ifEmpty { fullWarmup }
         val warmupReps = RoutinePlanner.build(warmupSpecs, emptyMap())
         _state.update {
             it.copy(
-                warmupAvailable = canWarmUp,
-                includeWarmup = canWarmUp && WarmupProtocol.recommended(baseSpecs),
+                includeWarmup = cold.isNotEmpty() && WarmupProtocol.recommended(baseSpecs),
                 warmupPulls = warmupReps.size,
                 warmupSec = RoutinePlanner.estimateDurationSec(warmupReps, countdownSec()) + WarmupProtocol.TRANSITION_SEC,
+                warmGrips = fullWarmup.size - cold.size,
+                allWarm = cold.isEmpty(),
             )
         }
-        replan()
     }
 
     private fun replan() {
@@ -319,6 +346,7 @@ class RunnerViewModel(
         val st = _state.value
         val rep = st.current ?: return
         val end = now()
+        if (!skipped && WarmupProtocol.warms(rep)) c.activeProfile.value?.let { c.warmGrips.mark(it.id, rep.gripId, end) }
         val samples = buffer.toList()
         buffer.clear()
         val metrics = if (skipped || samples.isEmpty()) null else ForceAnalysis.analyzeWindow(samples, holdStartMs, end)

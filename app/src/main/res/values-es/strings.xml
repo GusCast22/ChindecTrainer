@@ -63,7 +63,7 @@
     <string name="body_weight_hint" formatted="false">Se usa para el % de peso corporal. Actualízalo cuando cambie.</string>
     <string name="body_weight_value">%1$s kg de peso</string>
     <string name="builtin">Incluido</string>
-    <string name="builtin_note">Las rutinas incluidas empiezan con un calentamiento específico de sus agarres (salvo Suaves): puedes quitarlo o ponerlo antes de empezar. Antes, haz 5–10 min de calentamiento general.</string>
+    <string name="builtin_note">Las rutinas incluidas empiezan con un calentamiento específico de sus agarres (salvo Suaves). Se omiten los agarres con los que has tirado fuerte en los últimos 30 min, por ejemplo en el Calentamiento específico. Puedes quitarlo o ponerlo antes de empezar, tras 5–10 min de calentamiento general.</string>
     <string name="builtin_routines">Rutinas incluidas</string>
     <string name="byte14">Byte 14 (experimental): nibble de estado %1$d · nibble de unidad %2$d</string>
     <string name="checkin_condition">¿Cómo te sentías?</string>
@@ -261,6 +261,8 @@
     <string name="preset_strength_desc" formatted="false">Tirones de 7 s por mano: semiarqueo 3 series al 80–85 %, arqueo completo 2 al 75–80 % y tridedo extensión 3 al 75–85 %, ~2 min entre tirones con la misma mano. Sáltate la última serie si baja la calidad.</string>
     <string name="preset_strength_two">Fuerza bidedos</string>
     <string name="preset_strength_two_desc" formatted="false">Tirones de 7 s por mano, 2 series en cada bidedo: extensión al 70–80 % y arqueo al 65–75 % del máximo de ese agarre, ~2 min entre tirones con la misma mano. Menos volumen y carga que con 4 dedos: dos dedos lo soportan todo.</string>
+    <string name="preset_warmup">Calentamiento específico</string>
+    <string name="preset_warmup_desc" formatted="false">Tirones progresivos de 5 s por mano al 40 → 60 → 80 % de tu máximo en semiarqueo, tridedo extensión y arqueo completo (~7 min), tras 5–10 min de calentamiento general. Hazlo antes de escalar o entrenar: durante los 30 min siguientes, las rutinas se saltan su propio calentamiento en estos agarres.</string>
     <string name="progression" formatted="false">Progresión por serie % (opcional, p. ej. 40,60,80)</string>
     <string name="pull_detected">Tirón detectado</string>
     <string name="pull_n_of">Tirón %1$d de %2$d</string>
@@ -374,4 +376,6 @@
     <string name="voice_hint">Anuncia mano, agarre y objetivo antes de cada serie.</string>
     <string name="warmup_toggle">Calentamiento específico</string>
     <string name="warmup_toggle_hint">Tirones progresivos por mano en cada agarre de esta sesión: 40 → 60 → 80 %% de tu máximo (bidedos 50 → 70 %%). +%1$d tirones, ~%2$d min. Antes, 5–10 min de calentamiento general.</string>
+    <string name="warmup_toggle_hint_some_warm">Se omiten los agarres con los que has tirado fuerte en los últimos 30 min.</string>
+    <string name="warmup_toggle_hint_warm">Has tirado fuerte con estos agarres en los últimos 30 min: ya están calientes. Actívalo para calentar otra vez: +%1$d tirones, ~%2$d min.</string>
 </resources>

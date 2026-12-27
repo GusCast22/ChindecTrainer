@@ -116,6 +116,27 @@ class ScreenshotTest {
         shot("08_runner_summary") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
     }
 
+    @Test
+    fun runner_setup_warmup() {
+        val state = Fixtures.runnerSetup(ctx, SeedData.WARMUP)
+        shot("18_runner_setup_warmup") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    /** Straight after the warm-up routine: the session's own warm-up starts switched off. */
+    @Test
+    fun runner_setup_warm() {
+        val state = Fixtures.runnerSetup(ctx, warmGrips = mainGrips())
+        shot("19_runner_setup_warm") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun runner_setup_warm_es() {
+        val state = Fixtures.runnerSetup(ctx, warmGrips = mainGrips())
+        shot("29_runner_setup_warm_es", dark = false) { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    private fun mainGrips(): Set<Long> = Fixtures.grips.filter { it.presetKey in SeedData.MAIN_GRIPS }.map { it.id }.toSet()
+
     @Test @Config(qualifiers = TALL)
     fun runner_setup_two_fingers() {
         val state = Fixtures.runnerSetup(ctx, SeedData.STRENGTH_TWO)

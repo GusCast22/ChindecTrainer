@@ -69,4 +69,35 @@ class WarmupProtocolTest {
         assertEquals(onlyWarm, WarmupProtocol.withTransition(onlyWarm))
         assertEquals(emptyList<PlannedRep>(), WarmupProtocol.withTransition(emptyList()))
     }
+
+    @Test fun onlyHardPullsLeaveAGripWarm() {
+        fun warmupFlags(fingers: Int) = RoutinePlanner.build(WarmupProtocol.steps(listOf(spec(1))) { fingers }, emptyMap())
+            .filter { it.hand == Hand.LEFT }.map { WarmupProtocol.warms(it) }
+        assertEquals(listOf(false, false, true), warmupFlags(4)) // 40, 60, 80 %
+        assertEquals(listOf(false, true), warmupFlags(2)) // 50, 70 %
+        fun warms(type: SetType, low: Double, high: Double) =
+            RoutinePlanner.build(listOf(spec(1, type = type, high = high).copy(targetPctLow = low, sets = 1)), emptyMap())
+                .all { WarmupProtocol.warms(it) }
+        assertTrue(warms(SetType.TEST, 100.0, 100.0))
+        assertTrue(warms(SetType.WORK, 80.0, 85.0))
+        assertFalse(warms(SetType.WORK, 55.0, 65.0))
+        assertFalse(warms(SetType.WORK, 35.0, 45.0))
+    }
+
+    @Test fun gripsStayWarmForHalfAnHourPerUser() {
+        val w = WarmGrips()
+        w.mark(profileId = 1, gripId = 10, now = 1_000)
+        w.mark(profileId = 1, gripId = 11, now = 5 * 60_000L)
+        w.mark(profileId = 2, gripId = 12, now = 1_000)
+        assertEquals(setOf(10L, 11L), w.warm(1, 10 * 60_000L))
+        assertEquals(setOf(12L), w.warm(2, 10 * 60_000L))
+        assertTrue(w.warm(null, 10 * 60_000L).isEmpty())
+        // 30 min after its last hard pull a grip has cooled down; a new hard pull warms it again.
+        assertEquals(setOf(10L, 11L), w.warm(1, 1_000 + 30 * 60_000L))
+        assertEquals(setOf(11L), w.warm(1, 1_001 + 30 * 60_000L))
+        w.mark(1, 10, 31 * 60_000L)
+        assertEquals(setOf(10L, 11L), w.warm(1, 32 * 60_000L))
+        w.clear()
+        assertTrue(w.warm(1, 32 * 60_000L).isEmpty())
+    }
 }

@@ -147,6 +147,8 @@ class ForceRepository(
             spikeFilter.reset()
         }
         if (!matches(p, cfg, s.selectedDeviceAddress, now)) return
+        // Even a packet we cannot decode shows the scan is alive: the scanner restarts a quiet one.
+        scanner.onScaleHeard()
 
         lastMatchedAt = now
         lastDevice = p

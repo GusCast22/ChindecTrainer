@@ -79,6 +79,7 @@ import com.chindec.trainer.domain.SetType
 }
 
 @StringRes fun presetTitleRes(key: String?): Int? = when (key) {
+    SeedData.WARMUP -> R.string.preset_warmup
     SeedData.MAX_TEST -> R.string.preset_max_test
     SeedData.MAX_TEST_TWO -> R.string.preset_max_test_two
     SeedData.MAX_HOLDS -> R.string.preset_max_holds
@@ -91,6 +92,7 @@ import com.chindec.trainer.domain.SetType
 }
 
 @StringRes fun presetDescRes(key: String?): Int? = when (key) {
+    SeedData.WARMUP -> R.string.preset_warmup_desc
     SeedData.MAX_TEST -> R.string.preset_max_test_desc
     SeedData.MAX_TEST_TWO -> R.string.preset_max_test_two_desc
     SeedData.MAX_HOLDS -> R.string.preset_max_holds_desc

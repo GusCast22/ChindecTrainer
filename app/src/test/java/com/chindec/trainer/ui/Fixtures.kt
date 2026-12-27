@@ -231,18 +231,27 @@ object Fixtures {
         return WarmupProtocol.withTransition(RoutinePlanner.build(all, b.maxes, extraWeakSet = true))
     }
 
-    fun runnerSetup(ctx: Context, key: String = SeedData.STRENGTH, b: BaselineSet = baselines): RunnerState {
-        val warmup = WarmupProtocol.recommended(specs(ctx, key))
-        val r = reps(ctx, key, warmup, b)
-        val warmReps = RoutinePlanner.build(warmupSpecs(ctx, key), emptyMap())
+    /** The plan screen like the runner builds it; [warmGrips] were pulled hard on in the last 30 min. */
+    fun runnerSetup(ctx: Context, key: String = SeedData.STRENGTH, b: BaselineSet = baselines, warmGrips: Set<Long> = emptySet()): RunnerState {
+        val base = specs(ctx, key)
+        val available = base.none { it.setType == SetType.WARMUP }
+        val full = if (available) warmupSpecs(ctx, key) else emptyList()
+        val cold = full.filter { it.gripId !in warmGrips }
+        val switchAdds = cold.ifEmpty { full }
+        val warmup = cold.isNotEmpty() && WarmupProtocol.recommended(base)
+        val r = WarmupProtocol.withTransition(
+            RoutinePlanner.build((if (warmup) switchAdds else emptyList()) + base, b.maxes, extraWeakSet = true),
+        )
+        val warmReps = RoutinePlanner.build(switchAdds, emptyMap())
         val missing = r.filter { !it.isMaxEffort && it.setType != SetType.WARMUP && it.maxKg == null }.groupBy { it.gripId }
             .map { (gid, list) -> GripMissing(gid, list.first().gripName, list.map { it.hand }.distinct()) }
         return RunnerState(
             loading = false, title = ctx.routineTitleOf(routine(key)),
             description = presetDescRes(key)?.let { ctx.getString(it) }.orEmpty(), reps = r, missingMax = missing,
             estimatedSec = RoutinePlanner.estimateDurationSec(r, COUNTDOWN), bodyWeightKg = BW, profileName = alex.name,
-            warmupAvailable = true, includeWarmup = warmup, warmupPulls = warmReps.size,
+            warmupAvailable = available, includeWarmup = warmup, warmupPulls = warmReps.size,
             warmupSec = RoutinePlanner.estimateDurationSec(warmReps, COUNTDOWN) + WarmupProtocol.TRANSITION_SEC,
+            warmGrips = full.size - cold.size, allWarm = full.isNotEmpty() && cold.isEmpty(),
         )
     }
 

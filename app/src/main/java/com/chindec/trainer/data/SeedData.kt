@@ -3,11 +3,13 @@ package com.chindec.trainer.data
 import com.chindec.trainer.domain.HandSequence
 import com.chindec.trainer.domain.MaxTestProtocol
 import com.chindec.trainer.domain.SetType
+import com.chindec.trainer.domain.WarmupProtocol
 
 /**
  * Built-in grips and routines. Presets are kept in sync with these definitions on every launch
  * (see [TrainingRepository.syncPresets]); users customize a copy. Every training preset assumes a
- * specific warm-up first, which the runner adds by default ([com.chindec.trainer.domain.WarmupProtocol]).
+ * specific warm-up first: the runner adds one by default ([WarmupProtocol]) on the grips that are
+ * not warm yet, and the standalone [WARMUP] does it on the main grips before climbing or training.
  *
  * The protocols adapt published two-hand hangboard studies to one-hand no-hang pulls on a 20 mm
  * edge, alternating hands so the rest between pulls with the same hand matches the studies:
@@ -34,6 +36,7 @@ object SeedData {
     const val OPEN_HAND = "open_hand"
 
     // Routine keys.
+    const val WARMUP = "specific_warmup"
     const val MAX_TEST = "max_test"
     const val MAX_TEST_TWO = "max_test_two_fingers"
     const val MAX_HOLDS = "max_holds_10s"
@@ -43,11 +46,13 @@ object SeedData {
     const val ENDURANCE = "endurance_60"
     const val LIGHT = "light_40"
 
-    /** v2 standalone warm-up, replaced by the runner's built-in warm-up. */
+    /** v2 standalone warm-up (with the retired open hand): deleted on upgrade, [WARMUP] replaces it. */
     const val RETIRED_WARMUP = "warmup"
 
     val MAIN_GRIPS = listOf(HALF_CRIMP, FULL_CRIMP, THREE_FINGER)
     val TWO_FINGER_GRIPS = listOf(TWO_IM_OPEN, TWO_MR_OPEN, TWO_IM_CRIMP, TWO_MR_CRIMP)
+    /** The standalone warm-up's grips, from the least to the most strain on the pulleys. */
+    val WARMUP_GRIPS = listOf(HALF_CRIMP, THREE_FINGER, FULL_CRIMP)
 
     private fun grip(key: String, name: String, localName: String, fingers: Int, description: String, order: Int) =
         GripEntity(
@@ -91,6 +96,15 @@ object SeedData {
         handSequence = HandSequence.LEFT_FIRST,
     )
 
+    /** The runner's specific warm-up on one grip: 5 s pulls per hand at 40 → 60 → 80 %. */
+    private fun warmupStep(grip: String) = PresetStep(
+        grip, SetType.WARMUP, sets = WarmupProtocol.PROGRESSION.size,
+        low = WarmupProtocol.PROGRESSION.first(), high = WarmupProtocol.PROGRESSION.last(),
+        rampSec = WarmupProtocol.RAMP_SEC, holdSec = WarmupProtocol.HOLD_SEC,
+        restSec = WarmupProtocol.REST_SEC, switchSec = WarmupProtocol.SWITCH_SEC,
+        progression = WarmupProtocol.PROGRESSION.joinToString(",") { it.toInt().toString() },
+    )
+
     /** 10 s max holds, ~2 min between pulls with the same hand (Max Hangs). */
     private fun maxHold(grip: String, sets: Int, low: Double, high: Double) = PresetStep(
         grip, SetType.WORK, sets = sets, low = low, high = high, rampSec = 1.5, holdSec = 10.0, restSec = 55, switchSec = 50,
@@ -110,6 +124,7 @@ object SeedData {
     )
 
     val presets: List<Preset> = listOf(
+        Preset(WARMUP, "Specific warm-up", WARMUP_GRIPS.map(::warmupStep)),
         Preset(MAX_TEST, "Max test · main grips", MAIN_GRIPS.map(::test)),
         Preset(MAX_TEST_TWO, "Max test · two fingers", TWO_FINGER_GRIPS.map(::test)),
         Preset(

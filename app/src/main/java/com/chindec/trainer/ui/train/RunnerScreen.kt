@@ -304,8 +304,14 @@ private fun WarmupToggle(state: RunnerState, actions: RunnerActions) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(R.string.warmup_toggle), style = MaterialTheme.typography.titleSmall)
+                val minutes = (state.warmupSec + 59) / 60
                 Text(
-                    stringResource(R.string.warmup_toggle_hint, state.warmupPulls, (state.warmupSec + 59) / 60),
+                    when {
+                        state.allWarm -> stringResource(R.string.warmup_toggle_hint_warm, state.warmupPulls, minutes)
+                        state.warmGrips > 0 -> stringResource(R.string.warmup_toggle_hint, state.warmupPulls, minutes) +
+                            " " + stringResource(R.string.warmup_toggle_hint_some_warm)
+                        else -> stringResource(R.string.warmup_toggle_hint, state.warmupPulls, minutes)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

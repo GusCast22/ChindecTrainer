@@ -1,5 +1,6 @@
 package com.chindec.trainer.ui.train
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,6 +86,8 @@ fun summarize(
      * needs their finger count. Null: keep every grip and leave the warm-up out.
      */
     activeGrips: List<GripEntity>? = null,
+    /** Grips the user pulled hard on in the last 30 min: the default warm-up leaves them out. */
+    warmGrips: Set<Long> = emptySet(),
 ): List<RoutineSummary> {
     val byRoutine = steps.groupBy { it.routineId }
     val activeIds = activeGrips?.map { it.id }?.toSet()
@@ -95,7 +98,11 @@ fun summarize(
         val specs = st.map { it.toSpec("") }
         val reps = RoutinePlanner.build(specs, baselines.maxes)
         // Pulls and time as pressing play runs it: with the built-in warm-up when that is on by default.
-        val warmup = if (activeGrips != null && WarmupProtocol.recommended(specs)) WarmupProtocol.steps(specs) { fingers[it] } else emptyList()
+        val warmup = if (activeGrips != null && WarmupProtocol.recommended(specs)) {
+            WarmupProtocol.steps(specs) { fingers[it] }.filter { it.gripId !in warmGrips }
+        } else {
+            emptyList()
+        }
         val planned = if (warmup.isEmpty()) reps else WarmupProtocol.withTransition(RoutinePlanner.build(warmup + specs, baselines.maxes))
         // Intensity range of the main work (warm-up only when there is nothing else; max tests excluded).
         val notTest = st.filter { it.setType != SetType.TEST.name }
@@ -137,8 +144,11 @@ fun TrainScreen(container: AppContainer) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val rows = remember(grips, baselines, profile) { StrengthSummary.rows(grips, baselines, profile?.bodyWeightKg ?: 0.0) }
-    val summaries = remember(routines, steps, baselines, settings.countdownSec, grips) {
-        summarize(routines, steps, baselines, settings.countdownSec, grips)
+    // Read when the screen is shown (it is rebuilt on every return from a session).
+    val hardPulls by container.warmGrips.lastHardPull.collectAsStateWithLifecycle()
+    val warm = remember(hardPulls, profile?.id) { container.warmGrips.warm(profile?.id, SystemClock.elapsedRealtime()) }
+    val summaries = remember(routines, steps, baselines, settings.countdownSec, grips, warm) {
+        summarize(routines, steps, baselines, settings.countdownSec, grips, warm)
     }
     fun runPreset(key: String) {
         routines.firstOrNull { it.presetKey == key }?.let { nav.runRoutine(it.id) }

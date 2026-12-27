@@ -151,14 +151,17 @@ class RunnerFlowTest {
         val ids = presetIds()
         // Routines first: once a max test is saved there are maxes to scale to.
         for (key in SeedData.presetOrder.filter { it !in tests } + SeedData.presetOrder.filter { it in tests }) {
+            // Each one on a fresh day: no grip is warm from the routine before.
+            c.warmGrips.clear()
             val vm = open(routineId = ids.getValue(key))
             val st = vm.state.value
-            assertTrue(key, st.warmupAvailable)
-            assertEquals(key, key != SeedData.LIGHT, st.includeWarmup)
-            assertEquals(key, st.includeWarmup, st.reps.first().setType == SetType.WARMUP)
+            val standalone = key == SeedData.WARMUP
+            assertEquals(key, !standalone, st.warmupAvailable)
+            assertEquals(key, key != SeedData.LIGHT && !standalone, st.includeWarmup)
+            assertEquals(key, st.includeWarmup || standalone, st.reps.first().setType == SetType.WARMUP)
             assertEquals(key, key in tests, st.isTestOnly)
-            // Nothing to scale to yet: routines say so, max tests don't need it.
-            assertEquals(key, key !in tests, st.missingMax.isNotEmpty())
+            // Nothing to scale to yet: routines say so, max tests and the warm-up don't need it.
+            assertEquals(key, key !in tests && !standalone, st.missingMax.isNotEmpty())
             assertTrue(key, st.reps.filter { !it.isMaxEffort }.all { it.targetLowKg == null })
 
             runToEnd(vm, skipRests = true)
@@ -252,6 +255,71 @@ class RunnerFlowTest {
         assertEquals(light.reps.size - 4, lightNow.reps.size)
         val mine = open(routineId = copyId).state.value
         assertEquals(light.reps.size, mine.reps.size)
+    }
+
+    /** The standalone warm-up, then a session: no second warm-up on the grips it warmed. */
+    @Test fun theWarmupRoutineKeepsTheMainGripsWarmForHalfAnHour() {
+        val ids = presetIds()
+        val warmup = open(routineId = ids.getValue(SeedData.WARMUP))
+        val w = warmup.state.value
+        assertFalse(w.warmupAvailable)
+        assertEquals(3 * 3 * 2, w.reps.size)
+        assertTrue(w.reps.all { it.setType == SetType.WARMUP })
+        runToEnd(warmup, skipRests = true)
+        assertEquals(SessionType.ROUTINE.name, save(warmup).session.type)
+
+        val strength = open(routineId = ids.getValue(SeedData.STRENGTH))
+        val st = strength.state.value
+        assertTrue(st.warmupAvailable)
+        assertTrue(st.allWarm)
+        assertEquals(3, st.warmGrips)
+        assertFalse(st.includeWarmup)
+        assertTrue(st.reps.none { it.setType == SetType.WARMUP })
+        // It can still be switched on, and then warms up every grip again.
+        strength.setWarmup(true)
+        assertEquals(3 * 3 * 2, strength.state.value.reps.count { it.setType == SetType.WARMUP })
+
+        // The two-finger grips were not part of it.
+        val two = open(routineId = ids.getValue(SeedData.STRENGTH_TWO)).state.value
+        assertTrue(two.includeWarmup)
+        assertFalse(two.allWarm)
+        assertEquals(0, two.warmGrips)
+        assertEquals(4 * 2 * 2, two.reps.count { it.setType == SetType.WARMUP })
+
+        // Half an hour later the fingers have cooled down.
+        looper.idleFor(Duration.ofMinutes(31))
+        val later = open(routineId = ids.getValue(SeedData.STRENGTH)).state.value
+        assertTrue(later.includeWarmup)
+        assertFalse(later.allWarm)
+        assertEquals(3 * 3 * 2, later.reps.count { it.setType == SetType.WARMUP })
+    }
+
+    /** A session warms its grips for the next one: only the new grip gets a warm-up. */
+    @Test fun aSessionLeavesItsGripsWarmForTheNext() {
+        val ids = presetIds()
+        val grips = gripIds()
+        runToEnd(open(routineId = ids.getValue(SeedData.MAX_HOLDS)), skipRests = true)
+        val st = open(routineId = ids.getValue(SeedData.STRENGTH)).state.value
+        assertTrue(st.includeWarmup)
+        assertFalse(st.allWarm)
+        assertEquals(2, st.warmGrips)
+        val warm = st.reps.filter { it.setType == SetType.WARMUP }
+        assertEquals(setOf(grips.getValue(SeedData.THREE_FINGER)), warm.map { it.gripId }.toSet())
+        assertEquals(3 * 2, warm.size)
+        assertEquals(st.warmupPulls, warm.size)
+        // Another user's fingers are not warm: switching user on the plan screen re-plans the warm-up.
+        val vm = open(routineId = ids.getValue(SeedData.STRENGTH))
+        val firstUser = c.activeProfile.value!!.id
+        val sam = runBlocking { c.repo.addProfile("Sam", 60.0) }
+        try {
+            // The settings store outlives the test: put the user back afterwards.
+            runBlocking { c.settings.update { it.copy(activeProfileId = sam) } }
+            waitUntil("the plan for the other user") { vm.state.value.profileName == "Sam" && vm.state.value.warmGrips == 0 }
+            assertTrue(vm.state.value.includeWarmup)
+            assertEquals(3 * 3 * 2, vm.state.value.reps.count { it.setType == SetType.WARMUP })
+        } finally {
+            runBlocking { c.settings.update { it.copy(activeProfileId = firstUser) } }
+        }
     }
 
     @Test fun unknownRoutineOrGripShowsNotFound() {

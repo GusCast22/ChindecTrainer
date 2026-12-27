@@ -194,7 +194,9 @@ class MigrationTest {
         assertEquals(SeedData.grips.map { it.presetKey }, grips.filter { !it.archived }.map { it.presetKey })
 
         val routines = database.routineDao().getAll()
-        assertNull("the standalone warm-up is gone", routines.firstOrNull { it.id == ids["warmup"] })
+        assertNull("the v2 warm-up (on the open hand) is gone", routines.firstOrNull { it.id == ids["warmup"] })
+        val warmup = routines.single { it.presetKey == SeedData.WARMUP }
+        assertTrue("the new one has the main grips", database.routineDao().steps(warmup.id).none { it.gripId == ids[SeedData.OPEN_HAND] })
         assertTrue(database.routineDao().steps(ids.getValue("warmup")).isEmpty())
         val strength = routines.single { it.presetKey == SeedData.STRENGTH }
         assertEquals("preset keeps its id", ids["strength"], strength.id)

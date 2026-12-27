@@ -9,6 +9,7 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.location.LocationManager
 import android.os.SystemClock
+import android.util.Log
 import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.BufferOverflow
@@ -28,8 +29,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Manufacturer Specific Data is forwarded on [packets].
  *
  * A supervisor loop (every 500 ms) keeps the scan alive: it reacts to Bluetooth being turned
- * on/off, permission changes and scan failures, respects Android's limit of 5 scan starts per
- * 30 s, and restarts the scan every 25 min (Android downgrades scans that run for 30 min).
+ * on/off, permission changes and scan failures, and replaces a scan that has stopped delivering
+ * the scale's packets or has run for 25 min, within Android's limit of 5 scan starts per 30 s
+ * ([ScanPolicy]). [ForceRepository] reports each packet from the scale through [onScaleHeard].
  */
 @SuppressLint("MissingPermission")
 class BleScanner(private val context: Context, scope: CoroutineScope) {
@@ -52,13 +54,15 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
     private val seen = ConcurrentHashMap<String, SeenDevice>()
     private val lock = Any()
 
+    /** Start budget, error cool-down and the quiet-scan watchdog; guarded by [lock]. */
+    private val policy = ScanPolicy()
+
     @Volatile private var wantScan = false
     private var scanning = false
-    private var scanStartedAt = 0L
-    private var lastErrorAt = 0L
     private var lastError: ScanError? = null
     private var lastErrorCode: Int? = null
-    private val recentStarts = java.util.ArrayDeque<Long>()
+    /** When the scale was last heard; written by [onScaleHeard], read by the supervisor. */
+    @Volatile private var scaleHeardAt = 0L
 
     private val callback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
@@ -70,9 +74,10 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
         }
 
         override fun onScanFailed(errorCode: Int) {
+            Log.w(TAG, "Scan failed with code $errorCode")
             synchronized(lock) {
                 scanning = false
-                lastErrorAt = SystemClock.elapsedRealtime()
+                policy.onFailed(SystemClock.elapsedRealtime())
                 lastError = errorKind(errorCode)
                 lastErrorCode = errorCode
             }
@@ -90,6 +95,7 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
     }
 
     fun start() {
+        synchronized(lock) { policy.onUserReturned() }
         wantScan = true
         supervise()
     }
@@ -97,6 +103,11 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
     fun stop() {
         wantScan = false
         supervise()
+    }
+
+    /** A packet from the scale arrived: the scan is delivering. */
+    fun onScaleHeard() {
+        scaleHeardAt = SystemClock.elapsedRealtime()
     }
 
     private fun handle(result: ScanResult) {
@@ -140,6 +151,15 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
     }
 
     private fun supervise() {
+        try {
+            superviseOnce()
+        } catch (e: RuntimeException) {
+            // A misbehaving Bluetooth stack must not take the app down: the next tick tries again.
+            Log.w(TAG, "Scan supervisor", e)
+        }
+    }
+
+    private fun superviseOnce() {
         val now = SystemClock.elapsedRealtime()
         val newState: ScannerState
         synchronized(lock) {
@@ -162,8 +182,12 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
                     ScannerState(ScannerStatus.IDLE)
                 }
                 else -> {
-                    if (scanning && now - scanStartedAt > RESTART_AFTER_MS) stopInternal(a)
-                    if (!scanning) tryStart(a, now)
+                    policy.onHeard(scaleHeardAt)
+                    if (scanning && policy.shouldRestart(now)) {
+                        Log.i(TAG, "Restarting the scan: the scale went quiet or the scan is due a refresh")
+                        stopInternal(a)
+                    }
+                    if (!scanning && policy.canStart(now)) tryStart(a, now)
                     if (scanning) {
                         ScannerState(ScannerStatus.SCANNING, locationOff = !isLocationOn())
                     } else {
@@ -177,9 +201,6 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
     }
 
     private fun tryStart(a: BluetoothAdapter, now: Long) {
-        if (lastErrorAt != 0L && now - lastErrorAt < ERROR_COOLDOWN_MS) return
-        while (recentStarts.isNotEmpty() && now - recentStarts.peekFirst()!! > 30_000L) recentStarts.pollFirst()
-        if (recentStarts.size >= 4) return
         val scanner = a.bluetoothLeScanner ?: return
         val settings = ScanSettings.Builder()
             .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -194,20 +215,23 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
         try {
             scanner.startScan(null, settings, callback)
             scanning = true
-            scanStartedAt = now
-            recentStarts.addLast(now)
+            policy.onStarted(now)
             lastError = null
             lastErrorCode = null
-            lastErrorAt = 0L
         } catch (e: SecurityException) {
-            lastError = ScanError.PERMISSION_DENIED
-            lastErrorCode = null
-            lastErrorAt = now
-        } catch (e: IllegalStateException) {
-            lastError = ScanError.NOT_READY
-            lastErrorCode = null
-            lastErrorAt = now
+            failStart(now, ScanError.PERMISSION_DENIED)
+        } catch (e: RuntimeException) {
+            // IllegalStateException while Bluetooth turns off; some stacks throw a NullPointerException
+            // or a wrapped DeadObjectException while Bluetooth restarts.
+            Log.w(TAG, "startScan", e)
+            failStart(now, ScanError.NOT_READY)
         }
+    }
+
+    private fun failStart(now: Long, error: ScanError) {
+        policy.onFailed(now)
+        lastError = error
+        lastErrorCode = null
     }
 
     private fun stopInternal(a: BluetoothAdapter) {
@@ -215,10 +239,8 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
         scanning = false
         try {
             a.bluetoothLeScanner?.stopScan(callback)
-        } catch (e: SecurityException) {
-            // ignored
-        } catch (e: IllegalStateException) {
-            // Bluetooth turned off
+        } catch (e: RuntimeException) {
+            // Bluetooth off or restarting: the registration goes with it.
         }
     }
 
@@ -243,8 +265,7 @@ class BleScanner(private val context: Context, scope: CoroutineScope) {
     }
 
     companion object {
-        private const val RESTART_AFTER_MS = 25 * 60_000L
-        private const val ERROR_COOLDOWN_MS = 6_000L
+        private const val TAG = "BleScanner"
         private const val DEVICE_TTL_MS = 30_000L
     }
 }

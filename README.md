@@ -19,10 +19,14 @@ then install 2.2. Older builds can't make backups: if you want a record of your 
 CSV from Progress first. From 2.2 on, every build is signed with the same key
 (`app/signing/debug.p12`), so updates install over the old app and keep all your data.
 
+**New in 2.4:** the scale no longer stops reading until the app is restarted (see
+[Phone setup](#phone-setup)), and the standalone **Specific warm-up** routine is back, first in the
+list (see [Built-in routines](#built-in-routines)).
+
 **Upgrading to 2.1:** the default grips changed (see [Grips](#grips)). *Open hand* is no longer a
 built-in grip: it is switched off, with its maxes and history kept (switch it back on in
-Settings → Grips). The separate *Specific warm-up* routine is gone: every routine now offers a
-built-in warm-up on its plan screen.
+Settings → Grips). The old *Specific warm-up* routine (with the open hand) was removed; 2.4 brings
+it back on the new grips. Every routine also offers its own warm-up on its plan screen.
 
 The same run also uploads **`screenshots`**: every main screen rendered with sample data, in
 English and Spanish.
@@ -86,6 +90,7 @@ Customize any preset by tapping ✎: the app saves a copy and leaves the origina
 
 | Routine | Protocol (per hand) | Purpose |
 |---|---|---|
+| **Specific warm-up** | 3 × 5 s pulls at 40 → 60 → 80% of max on half crimp, 3-finger drag and full crimp, 15 s apart (~7 min) | Before climbing or training, after 5–10 min of general warm-up |
 | **Max test · main grips** | 2 × 5 s all-out on half crimp, full crimp and 3-finger drag, ~2 min apart with the same hand | Sets the maxes everything scales to |
 | **Max test · two fingers** | The same on the four two-finger grips | Maxes for the two-finger work |
 | **Max holds 10 s** | 10 s at 85–90%: half crimp × 4, then full crimp × 2 at 80–85%, ~2 min apart | Max finger strength |
@@ -106,6 +111,12 @@ two-finger work. Build up slowly and skip two-finger days when the fingers feel 
 which is a warm-up in itself). It adds 3 × 5 s pulls per grip and hand at 40 → 60 → 80% of max
 (2 × 5 s at 50 → 70% on two-finger grips), then a 1 min break before the session. Without a max it
 asks for ~40 / 60 / 80% effort. Do 5–10 min of general warm-up first (easy climbing, bands).
+
+**No warm-up twice.** A grip stays warm for 30 min after a hard pull on it: a max effort, the top
+warm-up pull, or any pull at 70% of max or more. Sessions leave warm grips out of their warm-up. So
+right after the *Specific warm-up* (or another session on the same grips) the switch starts off, and
+a session that adds a new grip (e.g. two-finger work) warms up only that one. Switch it on to warm
+up everything again. This is kept per user, in memory only.
 
 The protocols adapt published two-hand hangboard studies to one-hand pulls on a 20 mm edge. The
 hands alternate, so the rest between pulls with the *same* hand matches the studies:
@@ -148,6 +159,11 @@ Why crimps and two-finger grips get less volume:
    while receiving, *No data*, *Off*, … Tap it to open the BLE inspector.
 5. Keep the scale's unit in **kg** (UNIT button). The broadcast value may follow the selected unit.
 6. Set each user's **body weight** so % BW works.
+7. **Readings stopped?** Android sometimes stops delivering scan results without telling the app
+   (after a Bluetooth restart, or the screen going off). The app now restarts the scan by itself
+   when the scale has been silent for 4 s, then less often while the scale stays off (every 16 s at
+   most), within Android's limit of 5 scan starts per 30 s. There is no need to close the app; if
+   the pill stays on *No data*, check that the scale is on and close by.
 
 ## Verify / adjust decoding (BLE inspector)
 
@@ -194,15 +210,17 @@ packet was rejected.
 ```
 app/src/main/java/com/chindec/trainer/
   ChindecApp.kt / MainActivity.kt   app container (manual DI), permissions, scan lifecycle
-  ble/        BleScanner (passive low-latency scan, supervisor/restart), ForceRepository
+  ble/        BleScanner (passive low-latency scan, supervisor), ScanPolicy (start budget, restarts a
+              quiet scan, unit-tested), ForceRepository
               (device match, decode, spike filter, trace, link state), CuePlayer (beeps, vibration, TTS)
   domain/     ForceDecoder, AdParser, ForceAnalysis, PullDetector, StrengthMath, Baselines,
-              RoutinePlanner, Protocols, CsvExporter (pure Kotlin, unit-tested)
+              RoutinePlanner, Protocols, WarmGrips, CsvExporter (pure Kotlin, unit-tested)
   data/       Room entities/DAOs/AppDatabase (+ v1→v2→v3 migrations), SeedData (presets), TrainingRepository,
               SettingsRepository (DataStore), Backup (backup file = database copy + settings)
   ui/         Compose: train (home, runner, editor), live, progress, settings (+ inspector, backup), theme
 app/src/main/res/values(-es)/strings.xml   English / Spanish
-app/src/test/  JUnit: decoding, analysis, pull detection, baselines, planner, warm-up, presets, CSV;
+app/src/test/  JUnit: decoding, analysis, pull detection, baselines, planner, warm-up, presets, CSV,
+               scan restarts;
                Robolectric: database migrations, backup/restore, every routine run end to end (EN + ES),
                string resources; Roborazzi: screenshots
 app/signing/debug.p12   the debug signing key (password "android") shared by all builds

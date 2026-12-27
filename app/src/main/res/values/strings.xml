@@ -64,7 +64,7 @@
     <string name="body_weight_hint" formatted="false">Used for % of body weight. Update it when it changes.</string>
     <string name="body_weight_value">%1$s kg body weight</string>
     <string name="builtin">Built-in</string>
-    <string name="builtin_note">Built-in routines start with a specific warm-up for their grips (Light holds excepted): switch it on or off before starting. Do 5–10 min of general warm-up first.</string>
+    <string name="builtin_note">Built-in routines start with a specific warm-up for their grips (not Light holds). Grips you pulled hard on in the last 30 min, for example in the Specific warm-up, are left out. Switch it on or off before starting, after 5–10 min of general warm-up.</string>
     <string name="builtin_routines">Built-in routines</string>
     <string name="byte14">Byte 14 (experimental): status nibble %1$d · unit nibble %2$d</string>
     <string name="checkin_condition">How did you feel?</string>
@@ -262,6 +262,8 @@
     <string name="preset_strength_desc" formatted="false">7 s pulls per hand: half crimp 3 sets at 80–85%, full crimp 2 at 75–80% and 3-finger drag 3 at 75–85%, ~2 min between pulls with the same hand. Skip the last set if quality drops.</string>
     <string name="preset_strength_two">Two-finger strength</string>
     <string name="preset_strength_two_desc" formatted="false">7 s pulls per hand, 2 sets on each two-finger grip: open at 70–80% and crimp at 65–75% of that grip\'s max, ~2 min between pulls with the same hand. Less volume and load than on 4 fingers: two fingers carry it all.</string>
+    <string name="preset_warmup">Specific warm-up</string>
+    <string name="preset_warmup_desc" formatted="false">Progressive 5 s pulls per hand at 40 → 60 → 80% of your max on half crimp, 3-finger drag and full crimp (~7 min), after 5–10 min of general warm-up. Do it before climbing or training: for the next 30 min, routines skip their own warm-up on these grips.</string>
     <string name="progression" formatted="false">Per-set progression % (optional, e.g. 40,60,80)</string>
     <string name="pull_detected">Pull detected</string>
     <string name="pull_n_of">Pull %1$d of %2$d</string>
@@ -375,4 +377,6 @@
     <string name="voice_hint">Announces hand, grip and target before each set.</string>
     <string name="warmup_toggle">Specific warm-up</string>
     <string name="warmup_toggle_hint">Progressive pulls per hand on each grip of this session: 40 → 60 → 80%% of your max (two-finger grips 50 → 70%%). +%1$d pulls, ~%2$d min. Do 5–10 min of general warm-up first.</string>
+    <string name="warmup_toggle_hint_some_warm">Grips you pulled hard on in the last 30 min are left out.</string>
+    <string name="warmup_toggle_hint_warm">You pulled hard on these grips in the last 30 min, so they are warm. Switch on to warm up again: +%1$d pulls, ~%2$d min.</string>
 </resources>

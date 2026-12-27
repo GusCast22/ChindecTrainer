@@ -68,7 +68,7 @@ class PresetsTest {
     }
 
     @Test fun everyPresetBuildsWithASensibleDuration() {
-        assertEquals(8, SeedData.presets.size)
+        assertEquals(9, SeedData.presets.size)
         assertEquals(SeedData.presets.size, SeedData.presetOrder.distinct().size)
         for (p in SeedData.presets) {
             for (warmup in listOf(false, true)) {
@@ -81,12 +81,33 @@ class PresetsTest {
     }
 
     @Test fun presetsLeaveTheWarmupToTheRunner() {
-        for (p in SeedData.presets) assertTrue(p.key, p.steps.none { it.setType == SetType.WARMUP })
+        val training = SeedData.presets.filter { it.key != SeedData.WARMUP }
+        assertEquals(SeedData.presets.size - 1, training.size)
+        for (p in training) assertTrue(p.key, p.steps.none { it.setType == SetType.WARMUP })
         assertNull(SeedData.preset(SeedData.RETIRED_WARMUP))
         // On by default everywhere except the 40 % holds, which are their own warm-up.
-        for (p in SeedData.presets) {
+        for (p in training) {
             assertEquals(p.key, p.key != SeedData.LIGHT, WarmupProtocol.recommended(steps(p.key).map { it.toSpec("g") }))
         }
+    }
+
+    /** The standalone warm-up is the runner's own warm-up on the main grips, first in the list. */
+    @Test fun standaloneWarmupIsTheRunnersWarmupOnTheMainGrips() {
+        assertEquals(SeedData.WARMUP, SeedData.presetOrder.first())
+        val specs = steps(SeedData.WARMUP).map { it.toSpec("g") }
+        assertTrue(specs.all { it.setType == SetType.WARMUP })
+        assertFalse("no second warm-up in front of it", WarmupProtocol.recommended(specs))
+        assertEquals(SeedData.WARMUP_GRIPS.map(::id), specs.map { it.gripId })
+        assertEquals(SeedData.MAIN_GRIPS.toSet(), SeedData.WARMUP_GRIPS.toSet())
+        val runner = WarmupProtocol.steps(steps(SeedData.STRENGTH).map { it.toSpec("g") }) { fingers[it] }.associateBy { it.gripId }
+        for (s in specs) assertEquals(runner.getValue(s.gripId), s)
+        val r = reps(SeedData.WARMUP)
+        assertEquals(3 * 3 * 2, r.size)
+        val minutes = RoutinePlanner.estimateDurationSec(r, 5) / 60.0
+        assertTrue("$minutes min", minutes in 6.0..8.0)
+        // Its top pulls leave each grip warm; the 40 and 60 % ones don't.
+        assertEquals(SeedData.WARMUP_GRIPS.size * 2, r.count { WarmupProtocol.warms(it) })
+        assertTrue(r.filter { WarmupProtocol.warms(it) }.all { it.setNumber == 3 })
     }
 
     @Test fun maxTestsAreMaxEffortLeftFirst() {

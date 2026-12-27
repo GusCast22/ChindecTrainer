@@ -37,6 +37,28 @@ class TrainSummaryTest {
         assertEquals(card(SeedData.LIGHT, withGrips = false).pulls, card(SeedData.LIGHT).pulls)
     }
 
+    @Test fun cardsLeaveWarmGripsOutOfTheWarmup() {
+        val hc = gripIds.getValue(SeedData.HALF_CRIMP)
+        val fc = gripIds.getValue(SeedData.FULL_CRIMP)
+        val tf = gripIds.getValue(SeedData.THREE_FINGER)
+        fun strength(warm: Set<Long>) =
+            summarize(routines, steps, BaselineSet(), 5, grips, warm).single { it.routine.presetKey == SeedData.STRENGTH }.pulls
+        val bare = card(SeedData.STRENGTH, withGrips = false).pulls
+        assertEquals(bare + 3 * 3 * 2, strength(emptySet()))
+        assertEquals(bare + 3 * 2, strength(setOf(hc, fc)))
+        assertEquals(bare, strength(setOf(hc, fc, tf)))
+    }
+
+    @Test fun theWarmupCardIsAllWarmup() {
+        val w = card(SeedData.WARMUP)
+        assertTrue(w.warmup)
+        assertEquals(3 * 3 * 2, w.pulls)
+        assertEquals(card(SeedData.WARMUP, withGrips = false).pulls, w.pulls)
+        assertEquals(40.0, w.lowPct, 1e-9)
+        assertEquals(80.0, w.highPct, 1e-9)
+        assertEquals(7, w.minutes)
+    }
+
     @Test fun builtInRoutinesSkipSwitchedOffGrips() {
         val active = grips.filter { it.presetKey != SeedData.TWO_MR_CRIMP }
         val light = summarize(routines, steps, BaselineSet(), 5, active).single { it.routine.presetKey == SeedData.LIGHT }

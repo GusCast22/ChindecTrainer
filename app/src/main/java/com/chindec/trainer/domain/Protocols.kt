@@ -33,6 +33,8 @@ object MaxTestProtocol {
  * hand on every grip the session uses, scaled to that grip's max ("% effort" without one), with
  * short rests and a longer pause before the session proper. It assumes 5–10 min of general
  * warm-up first. Two-finger grips get fewer, lighter pulls: two fingers carry the whole load.
+ * Grips pulled hard on in the last [STAYS_WARM_MIN] min ([WarmGrips]) are left out: after the
+ * standalone warm-up routine, or another session on the same grips, the fingers are warm.
  */
 object WarmupProtocol {
     const val RAMP_SEC = 1.5
@@ -45,6 +47,13 @@ object WarmupProtocol {
     val PROGRESSION_TWO_FINGERS = listOf(50.0, 70.0)
     /** Sessions that never go above this (e.g. 40 % holds) work as their own warm-up. */
     const val LIGHT_SESSION_PCT = 50.0
+    /** A pull at this % of max or more leaves its grip warm (the top warm-up pull: 80 %, 70 % on two fingers). */
+    const val WARM_PCT = 70.0
+    /** How long a grip stays warm after its last hard pull. */
+    const val STAYS_WARM_MIN = 30
+
+    /** Whether a finished pull of [rep] leaves its grip warm: a max effort or ≥ [WARM_PCT] of max. */
+    fun warms(rep: PlannedRep): Boolean = rep.isMaxEffort || rep.pctHigh >= WARM_PCT
 
     /** Whether [specs] gets the warm-up by default: anything with max efforts or above light intensity. */
     fun recommended(specs: List<StepSpec>): Boolean =

@@ -11,6 +11,7 @@ import com.chindec.trainer.data.ProfileEntity
 import com.chindec.trainer.data.SettingsRepository
 import com.chindec.trainer.data.TrainingRepository
 import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.domain.WarmGrips
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +47,8 @@ class AppContainer(val app: Application) {
     val scanner = BleScanner(app, appScope)
     val force = ForceRepository(scanner, settings, appScope)
     val cues = CuePlayer(app, settings)
+    /** Grips each user pulled hard on lately: sessions leave them out of their warm-up. */
+    val warmGrips = WarmGrips()
 
     val profiles: StateFlow<List<ProfileEntity>> =
         repo.observeProfiles().stateIn(appScope, SharingStarted.Eagerly, emptyList())
