@@ -30,10 +30,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -46,13 +51,17 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import com.chindec.trainer.R
 import com.chindec.trainer.domain.Badge
 import com.chindec.trainer.domain.BadgeState
@@ -83,6 +92,54 @@ private fun locale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.g
 
 @Composable
 private fun weekday(d: LocalDate): String = d.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale())
+
+/**
+ * A short label that shrinks (down to [minScale]) rather than cut a word in two or run out of
+ * room: long rock and badge names, in either language.
+ */
+@Composable
+fun FittedText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    textAlign: TextAlign = TextAlign.Center,
+    maxLines: Int = 1,
+    minLines: Int = 1,
+    minScale: Float = 0.7f,
+) {
+    var scale by remember(text, style) { mutableFloatStateOf(1f) }
+    var fitted by remember(text, style) { mutableStateOf(false) }
+    fun TextUnit.scaled(): TextUnit = if (isSpecified) this * scale else this
+    Text(
+        text,
+        // Drawn once it fits, so a too-big first try never shows.
+        modifier.drawWithContent { if (fitted) drawContent() },
+        color = color,
+        style = style.copy(fontSize = style.fontSize.scaled(), lineHeight = style.lineHeight.scaled()),
+        textAlign = textAlign,
+        maxLines = maxLines,
+        minLines = minLines,
+        softWrap = maxLines > 1,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { r ->
+            if (scale > minScale && (r.hasVisualOverflow || splitsAWord(r, text))) {
+                scale = (scale - 0.05f).coerceAtLeast(minScale)
+            } else {
+                fitted = true
+            }
+        },
+    )
+}
+
+/** A line ends in the middle of a word. */
+private fun splitsAWord(r: TextLayoutResult, text: String): Boolean {
+    for (line in 0 until r.lineCount - 1) {
+        val end = r.getLineEnd(line)
+        if (end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()) return true
+    }
+    return false
+}
 
 /** What the streak needs next, in one sentence. */
 @Composable
@@ -392,13 +449,11 @@ fun BadgeTile(
             BadgeMedal(state, diameter = 56.dp, forceUnlocked = forceUnlocked)
             if (isNew) Box(Modifier.align(Alignment.TopEnd).size(12.dp).background(AppTheme.colors.good, CircleShape))
         }
-        Text(
+        FittedText(
             stringResource(badgeNameRes(state.badge)),
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
+            MaterialTheme.typography.labelLarge,
             maxLines = 2,
             minLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         if (!forceUnlocked) {
             Text(
@@ -412,7 +467,7 @@ fun BadgeTile(
     }
 }
 
-/** Badges three to a row. */
+/** Badges in rows of four, or of three when that fills every row. */
 @Composable
 fun BadgeGrid(
     states: List<BadgeState>,
@@ -421,8 +476,9 @@ fun BadgeGrid(
     forceUnlocked: Boolean = false,
     onClick: ((Badge) -> Unit)? = null,
 ) {
+    val columns = if (states.size % 4 != 0 && states.size % 3 == 0) 3 else 4
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        states.chunked(3).forEach { row ->
+        states.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { st ->
                     BadgeTile(
@@ -433,7 +489,7 @@ fun BadgeGrid(
                         onClick = onClick?.let { f -> { f(st.badge) } },
                     )
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -494,22 +550,19 @@ fun LookSwatch(
             }
         }
         if (showName) {
-            Text(
+            FittedText(
                 stringResource(lookNameRes(look)),
-                style = MaterialTheme.typography.labelMedium,
+                MaterialTheme.typography.labelMedium,
                 color = if (unlocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
             )
         }
         val by = look.unlockedBy
         if (showName && !unlocked && by != null) {
-            Text(
+            FittedText(
                 stringResource(badgeNameRes(by)),
-                style = MaterialTheme.typography.labelSmall,
+                MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
             )
         }
     }

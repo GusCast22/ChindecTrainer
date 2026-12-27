@@ -382,10 +382,10 @@
     <!-- Rachas, insignias, aspectos y recordatorios (2.5) -->
     <string name="rewards_title">Racha e insignias</string>
     <string name="streak_none">Entrena hoy para empezar una racha. Los días de descanso cuentan: hasta 2 seguidos entre sesiones.</string>
-    <string name="streak_trained">Entrenado hoy. Vuelve a entrenar como tarde el %1$s para mantenerla.</string>
+    <string name="streak_trained">Hoy ya has entrenado. Vuelve a entrenar el %1$s como muy tarde para mantenerla.</string>
     <string name="streak_last_day">Último día: entrena hoy para mantenerla.</string>
-    <string name="streak_rest_tomorrow">Día de descanso. Entrena como tarde mañana para mantenerla.</string>
-    <string name="streak_rest_by">Día de descanso. Entrena como tarde el %1$s para mantenerla.</string>
+    <string name="streak_rest_tomorrow">Día de descanso. Entrena mañana como muy tarde para mantenerla.</string>
+    <string name="streak_rest_by">Día de descanso. Entrena el %1$s como muy tarde para mantenerla.</string>
     <string name="streak_rule">Cada día cuenta, también los de descanso, siempre que entrenes al menos cada tres días.</string>
     <string name="streak_started">Nueva racha en marcha</string>
     <string name="streak_kept">Racha mantenida</string>
@@ -498,7 +498,7 @@
     <string name="badge_on_target_desc" formatted="false">El 90 % del tiempo en la zona objetivo, de media, en una sesión de 6 tirones o más.</string>
     <string name="badge_warmups_10">Siempre calientas</string>
     <string name="badge_warmups_10_desc">Calienta en 10 sesiones.</string>
-    <string name="badge_early_bird">Madrugador</string>
+    <string name="badge_early_bird">Al alba</string>
     <string name="badge_early_bird_desc">Empieza una sesión antes de las 8 de la mañana.</string>
     <plurals name="streak_label">
         <item quantity="one">día de racha</item>
