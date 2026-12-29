@@ -124,6 +124,9 @@ interface SessionDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun get(id: Long): SessionEntity?
 
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    fun observe(id: Long): Flow<SessionEntity?>
+
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun delete(id: Long)
 
@@ -172,6 +175,12 @@ interface SessionDao {
             "WHERE s.profileId = :profileId ORDER BY p.timestamp",
     )
     fun observePullsForProfile(profileId: Long): Flow<List<PullEntity>>
+
+    @Query(
+        "SELECT p.* FROM pulls p JOIN sessions s ON p.sessionId = s.id " +
+            "WHERE s.profileId = :profileId ORDER BY p.timestamp",
+    )
+    suspend fun pullsForProfile(profileId: Long): List<PullEntity>
 
     @Query(
         "SELECT p.* FROM pulls p JOIN sessions s ON p.sessionId = s.id " +

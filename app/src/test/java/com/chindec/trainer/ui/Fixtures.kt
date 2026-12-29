@@ -18,6 +18,7 @@ import com.chindec.trainer.data.SessionEntity
 import com.chindec.trainer.data.StrengthRow
 import com.chindec.trainer.data.StrengthSummary
 import com.chindec.trainer.data.TrainingRepository
+import com.chindec.trainer.data.pastSessionsOf
 import com.chindec.trainer.data.toSpec
 import com.chindec.trainer.domain.Achievements
 import com.chindec.trainer.domain.AnalysisParams
@@ -31,6 +32,7 @@ import com.chindec.trainer.domain.Gamification
 import com.chindec.trainer.domain.Hand
 import com.chindec.trainer.domain.MaxTestProtocol
 import com.chindec.trainer.domain.PainStatus
+import com.chindec.trainer.domain.PastSession
 import com.chindec.trainer.domain.PlannedRep
 import com.chindec.trainer.domain.RoutinePlanner
 import com.chindec.trainer.domain.SessionRewards
@@ -54,6 +56,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
+import kotlin.math.exp
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Deterministic sample data for screenshot tests. */
@@ -123,8 +129,10 @@ object Fixtures {
         val pulls = ArrayList<PullEntity>()
         var pullId = 1L
         fun gripName(id: Long) = grips.first { it.id == id }.name
-        // 12 pulls at 85 % on half and full crimp; a warm-up every fourth session.
-        fun routineSession(sid: Long, start: Long, warm: Boolean) {
+        // Max holds as planned (12 pulls, both hands back to back), each with its force trace; a
+        // warm-up every fourth session. Over the weeks the holds get a little stronger and steadier.
+        val plan = reps(null, SeedData.MAX_HOLDS)
+        fun routineSession(sid: Long, start: Long, warm: Boolean, progress: Double, wobble: Double) {
             sessions += SessionEntity(
                 id = sid, profileId = alex.id, profileName = alex.name, type = SessionType.ROUTINE.name,
                 routineId = routineId(SeedData.MAX_HOLDS), routineName = "Max holds", startedAt = start,
@@ -143,23 +151,26 @@ object Fixtures {
                     t += 30_000L
                 }
             }
-            for (k in 0 until 12) {
-                val gid = if (k < 8) hc else fc
-                val hand = if (k % 2 == 0) Hand.LEFT else Hand.RIGHT
-                val target = (baselines.maxes[gid to hand] ?: 45.0) * 0.875
+            plan.forEachIndexed { k, r ->
+                val target = (r.targetMidKg ?: 30.0) * (0.95 + 0.05 * progress)
+                // Each set a little below the one before.
+                val avg = target - 0.1 - 0.35 * (r.setNumber - 1) + 0.3 * wobble
+                val trace = holdTrace(avg, r.rampSec, r.holdSec, seed = k + wobble)
                 pulls += PullEntity(
-                    id = pullId++, sessionId = sid, gripId = gid, gripName = gripName(gid), hand = hand.code,
-                    setType = SetType.WORK.name, setIndex = k / 2 + 1, timestamp = t, peakKg = target + 0.8, avgKg = target - 0.4,
-                    durationSec = 9.0, rampSec = 1.5, holdSec = 10.0, targetKg = target, targetPctLow = 85.0, targetPctHigh = 90.0,
-                    timeInZonePct = 78.0 + k % 5 * 4.0, sampleCount = 90, sampleRateHz = 10.0,
+                    id = pullId++, sessionId = sid, gripId = r.gripId, gripName = gripName(r.gripId), hand = r.hand.code,
+                    setType = r.setType.name, setIndex = r.setNumber, timestamp = t, peakKg = trace.max(), avgKg = avg,
+                    durationSec = (trace.size - 1) / 10.0, rampSec = r.rampSec, holdSec = r.holdSec, targetKg = target,
+                    targetPctLow = r.pctLow, targetPctHigh = r.pctHigh, timeInZonePct = 72.0 + 10.0 * progress + 3.0 * wobble + k % 5 * 2.0,
+                    sampleCount = trace.size, sampleRateHz = 10.0, traceSummary = traceText(trace),
                 )
                 t += 65_000L
             }
         }
-        (pastRun + currentRun).forEachIndexed { i, daysAgo ->
+        val runs = pastRun + currentRun
+        runs.forEachIndexed { i, daysAgo ->
             // One early morning (06:30 UTC).
             val start = NOW - daysAgo * DAY - (if (daysAgo == EARLY_DAYS_AGO) 690 * 60_000L else 0L)
-            routineSession(300L + i, start, warm = i % 4 == 0)
+            routineSession(300L + i, start, warm = i % 4 == 0, progress = i / (runs.size - 1.0), wobble = sin(i * 1.7))
         }
         tests.forEachIndexed { i, (daysAgo, values) ->
             val sid = 100L + i
@@ -179,7 +190,8 @@ object Fixtures {
                     pulls += PullEntity(
                         id = pullId++, sessionId = sid, gripId = gid, gripName = gripName(gid), hand = hand.code,
                         setType = SetType.TEST.name, setIndex = attempt, timestamp = t, peakKg = peak, avgKg = peak * 0.94,
-                        durationSec = 6.8, rampSec = 1.2, holdSec = 5.0, sampleCount = 68, sampleRateHz = 10.0,
+                        durationSec = 6.8, rampSec = 1.2, holdSec = 5.0, sampleCount = 69, sampleRateHz = 10.0,
+                        traceSummary = traceText(effortTrace(peak, seed = attempt + i * 0.6)),
                     )
                     t += 70_000L
                 }
@@ -217,7 +229,8 @@ object Fixtures {
                 pulls += PullEntity(
                     id = pullId++, sessionId = sid, gripId = hc, gripName = gripName(hc), hand = (if (k % 2 == 0) Hand.LEFT else Hand.RIGHT).code,
                     setType = SetType.TEST.name, setIndex = k / 2 + 1, timestamp = start + k * 70_000L, peakKg = peak, avgKg = peak * 0.94,
-                    durationSec = 6.8, rampSec = 1.2, holdSec = 5.0, sampleCount = 68, sampleRateHz = 10.0,
+                    durationSec = 6.8, rampSec = 1.2, holdSec = 5.0, sampleCount = 69, sampleRateHz = 10.0,
+                    traceSummary = traceText(effortTrace(peak, seed = k.toDouble())),
                 )
             }
         }
@@ -248,6 +261,15 @@ object Fixtures {
 
     val history: History = buildHistory()
 
+    /** The saved sessions as the report and the routine history read them. */
+    val past: List<PastSession> by lazy { pastSessionsOf(history.sessions, history.pulls) }
+
+    /** The latest saved Max holds session, and the latest max test. */
+    val lastMaxHolds: SessionEntity get() = history.sessions.first { it.routineId == routineId(SeedData.MAX_HOLDS) }
+    val lastTest: SessionEntity get() = history.sessions.first { it.type == SessionType.TEST.name }
+
+    fun pullsOf(s: SessionEntity): List<PullEntity> = history.pulls.filter { it.sessionId == s.id }
+
     // ---------------------------------------------------------------- rewards
 
     val ZONE: ZoneId = ZoneOffset.UTC
@@ -269,6 +291,36 @@ object Fixtures {
     fun summaries(b: BaselineSet = baselines): List<RoutineSummary> = summarize(routines, steps, b, COUNTDOWN, grips)
 
     // ---------------------------------------------------------------- force traces
+
+    /** A saved hold (10 points a second): the ramp, then about [avg] with a little wobble, fading at the end. */
+    private fun holdTrace(avg: Double, rampSec: Double, holdSec: Double, seed: Double): List<Double> {
+        val n = ((rampSec + holdSec) * 10).roundToInt() + 1
+        return List(n) { i ->
+            val t = i / 10.0
+            if (t < rampSec) {
+                0.5 + (avg * 1.02 - 0.5) * (t / rampSec)
+            } else {
+                val h = (t - rampSec) / holdSec
+                avg * (1.02 - 0.05 * h + 0.012 * sin(t * 2.3 + seed) + 0.006 * sin(t * 7.1 + seed))
+            }
+        }
+    }
+
+    /** A saved all-out pull over 6.8 s: up to [peak] about two seconds in, then a slow fade. */
+    private fun effortTrace(peak: Double, seed: Double): List<Double> {
+        val raw = List(69) { i ->
+            val t = i / 10.0
+            if (t < 1.2) {
+                0.5 + (0.97 - 0.5 / peak) * peak * (t / 1.2)
+            } else {
+                peak * (0.97 + 0.03 * exp(-((t - 2.0) / 0.5).pow(2)) - 0.05 * (t - 1.2) / 5.6 + 0.006 * sin(t * 5.3 + seed))
+            }
+        }
+        val top = raw.max()
+        return raw.map { it * peak / top }
+    }
+
+    private fun traceText(trace: List<Double>): String = trace.joinToString(";") { String.format(Locale.US, "%.2f", it) }
 
     /** A one-hand pull: rest, ramp, hold around [peak] with a little wobble, release. */
     fun pullCurve(peak: Double, holdSec: Double = 7.0, t0: Long = 0L, rampSec: Double = 1.2): List<ForceSample> {
@@ -405,6 +457,17 @@ object Fixtures {
         return s.copy(
             index = s.reps.lastIndex, phase = RunPhase.DONE,
             results = s.reps.mapIndexed { i, r -> result(r, MAX_TEST_PEAKS[i], i * 70_000L) }, elapsedSec = 4 * 60 + 40,
+            past = past,
+        )
+    }
+
+    /** Max holds just finished, before saving: each set a little weaker, against the sessions before. */
+    fun maxHoldsDone(ctx: Context): RunnerState {
+        val base = runnerSetup(ctx, SeedData.MAX_HOLDS)
+        val results = base.reps.mapIndexed { k, r -> result(r, (r.targetMidKg ?: 20.0) + 1.0 - 0.25 * (r.setNumber - 1), k * 60_000L) }
+        return base.copy(
+            index = base.reps.lastIndex, phase = RunPhase.DONE, results = results, elapsedSec = 24 * 60 + 10,
+            routineId = routineId(SeedData.MAX_HOLDS), past = past,
         )
     }
 

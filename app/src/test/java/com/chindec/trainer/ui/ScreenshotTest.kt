@@ -31,6 +31,8 @@ import com.chindec.trainer.ui.progress.ProgressActions
 import com.chindec.trainer.ui.progress.ProgressContent
 import com.chindec.trainer.ui.progress.RewardsActions
 import com.chindec.trainer.ui.progress.RewardsContent
+import com.chindec.trainer.ui.progress.RoutineHistoryPanel
+import com.chindec.trainer.ui.report.SessionContent
 import com.chindec.trainer.ui.settings.BackupPanelContent
 import com.chindec.trainer.ui.settings.InspectorActions
 import com.chindec.trainer.ui.settings.InspectorContent
@@ -194,7 +196,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = TALL)
     fun progress() = shot("10_progress") {
         val h = Fixtures.history
-        ProgressContent(Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW)
+        ProgressContent(Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW, past = Fixtures.past)
     }
 
     @Test @Config(qualifiers = TALL)
@@ -233,7 +235,7 @@ class ScreenshotTest {
         val h = Fixtures.history
         ProgressContent(
             Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW,
-            gamification = Fixtures.gamification, newBadges = unseen.size,
+            gamification = Fixtures.gamification, newBadges = unseen.size, past = Fixtures.past,
         )
     }
 
@@ -279,6 +281,50 @@ class ScreenshotTest {
         ProgressWithStats()
     }
 
+    // ---------------------------------------------------------------- session report
+
+    @Test @Config(qualifiers = TALL)
+    fun runner_report() {
+        val state = Fixtures.maxHoldsDone(ctx)
+        shot("42_runner_report") { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun runner_report_es() {
+        val state = Fixtures.maxHoldsDone(ctx)
+        shot("43_runner_report_es", dark = false) { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
+    }
+
+    @Test @Config(qualifiers = TALL)
+    fun session() {
+        val s = Fixtures.lastMaxHolds
+        shot("44_session") { SessionContent(s, Fixtures.pullsOf(s), Fixtures.past, Fixtures.grips, Fixtures.routines) }
+    }
+
+    @Test @Config(qualifiers = TALL_ES)
+    fun session_test_es() {
+        val s = Fixtures.lastTest
+        shot("45_session_test_es", dark = false) { SessionContent(s, Fixtures.pullsOf(s), Fixtures.past, Fixtures.grips, Fixtures.routines) }
+    }
+
+    @Composable
+    private fun RoutineHistory() {
+        ScreenScaffold(title = stringResource(R.string.tab_progress)) { pad ->
+            Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                RoutineHistoryPanel(
+                    Fixtures.past, Fixtures.history.sessions, Fixtures.routines, onOpenSession = {},
+                    initialRoutineId = Fixtures.routineId(SeedData.MAX_HOLDS),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun routine_history() = shot("46_routine_history") { RoutineHistory() }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun routine_history_es() = shot("47_routine_history_es", dark = false) { RoutineHistory() }
+
     // ---------------------------------------------------------------- Spanish
 
     @Test @Config(qualifiers = TALL_ES)
@@ -307,7 +353,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = TALL_ES)
     fun progress_es() = shot("25_progress_es") {
         val h = Fixtures.history
-        ProgressContent(Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW)
+        ProgressContent(Fixtures.rows(), Fixtures.grips, h.sessions, h.pulls, Fixtures.routines, ProgressActions(), Fixtures.NOW, past = Fixtures.past)
     }
 
     @Test @Config(qualifiers = PHONE_ES)

@@ -131,7 +131,8 @@ fun ForceChart(
 }
 
 data class TrendPoint(val tMs: Long, val value: Double)
-data class TrendSeries(val color: Color, val points: List<TrendPoint>)
+/** One line of a [TrendChart]; [square] markers tell it apart without relying on color. */
+data class TrendSeries(val color: Color, val points: List<TrendPoint>, val square: Boolean = false)
 
 /** Time series of per-session values (e.g. max per hand), with an optional reference line. */
 @Composable
@@ -186,10 +187,7 @@ fun TrendChart(
                 pts.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p.tMs), y(p.value)) else path.lineTo(x(p.tMs), y(p.value)) }
                 drawPath(path, color = s.color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            pts.forEach { p ->
-                drawCircle(s.color, 4.5.dp.toPx(), Offset(x(p.tMs), y(p.value)))
-                drawCircle(bg, 2.dp.toPx(), Offset(x(p.tMs), y(p.value)))
-            }
+            pts.forEach { p -> seriesMarker(s.color, bg, Offset(x(p.tMs), y(p.value)), s.square) }
         }
         val first = measurer.measure(fmtShortDate(t0), labelStyle)
         drawText(first, topLeft = Offset(leftPad, size.height - first.size.height))

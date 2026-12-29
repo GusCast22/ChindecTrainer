@@ -20,11 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +55,10 @@ import com.chindec.trainer.data.StrengthRow
 import com.chindec.trainer.data.StrengthSummary
 import com.chindec.trainer.domain.Gamification
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.Kpi
 import com.chindec.trainer.domain.PainStatus
+import com.chindec.trainer.domain.PastSession
+import com.chindec.trainer.domain.SessionAnalysis
 import com.chindec.trainer.domain.SessionType
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StrengthMath
@@ -64,24 +66,29 @@ import com.chindec.trainer.domain.enumOrNull
 import com.chindec.trainer.ui.LocalNav
 import com.chindec.trainer.ui.components.ChipRow
 import com.chindec.trainer.ui.components.EmptyNote
-import com.chindec.trainer.ui.components.HandBadge
+import com.chindec.trainer.ui.components.HistoryChart
 import com.chindec.trainer.ui.components.Panel
 import com.chindec.trainer.ui.components.Pill
 import com.chindec.trainer.ui.components.ScreenScaffold
 import com.chindec.trainer.ui.components.SectionHeader
 import com.chindec.trainer.ui.components.SegmentedToggle
+import com.chindec.trainer.ui.components.SeriesKey
 import com.chindec.trainer.ui.components.StrengthPanel
 import com.chindec.trainer.ui.components.TrendChart
 import com.chindec.trainer.ui.components.TrendPoint
 import com.chindec.trainer.ui.components.TrendSeries
 import com.chindec.trainer.ui.components.fmt
 import com.chindec.trainer.ui.components.fmtDateTime
+import com.chindec.trainer.ui.components.fmtShortDate
 import com.chindec.trainer.ui.components.gripName
 import com.chindec.trainer.ui.components.gripNameFor
 import com.chindec.trainer.ui.components.handRes
 import com.chindec.trainer.ui.components.painRes
+import com.chindec.trainer.ui.components.plural
 import com.chindec.trainer.ui.components.routineTitle
-import com.chindec.trainer.ui.components.setTypeRes
+import com.chindec.trainer.ui.report.fmtLoad
+import com.chindec.trainer.ui.report.kpiDelta
+import com.chindec.trainer.ui.report.tutParts
 import com.chindec.trainer.ui.theme.AppTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -96,7 +103,7 @@ enum class TrendMetric { PEAK, AVG }
 enum class TrendUnit { KG, PCT_BW }
 
 class ProgressActions(
-    val onDeleteSession: (Long) -> Unit = {},
+    val onOpenSession: (Long) -> Unit = {},
     val onShareCsv: () -> Unit = {},
     val onSaveCsv: () -> Unit = {},
     val onOpenRewards: () -> Unit = {},
@@ -107,6 +114,7 @@ fun ProgressScreen(container: AppContainer) {
     val vm: ProgressViewModel = viewModel { ProgressViewModel(container) }
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val pulls by vm.pulls.collectAsStateWithLifecycle()
+    val past by vm.past.collectAsStateWithLifecycle()
     val grips by container.grips.collectAsStateWithLifecycle()
     val baselines by container.baselines.collectAsStateWithLifecycle()
     val profile by container.activeProfile.collectAsStateWithLifecycle()
@@ -138,7 +146,7 @@ fun ProgressScreen(container: AppContainer) {
         pulls = pulls,
         routines = routines,
         actions = ProgressActions(
-            onDeleteSession = vm::deleteSession,
+            onOpenSession = nav.openSession,
             onShareCsv = {
                 scope.launch {
                     try {
@@ -163,6 +171,7 @@ fun ProgressScreen(container: AppContainer) {
         ),
         gamification = gamification,
         newBadges = unseen.size,
+        past = past,
     )
 }
 
@@ -199,6 +208,7 @@ fun ProgressContent(
     nowMs: Long = System.currentTimeMillis(),
     gamification: Gamification? = null,
     newBadges: Int = 0,
+    past: List<PastSession> = emptyList(),
 ) {
     var menu by remember { mutableStateOf(false) }
     var gripId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -268,25 +278,91 @@ fun ProgressContent(
                     }
                 }
             }
+            item(key = "routine-history") { RoutineHistoryPanel(past, sessions, routines, actions.onOpenSession) }
             item { SectionHeader(stringResource(R.string.sessions)) }
             if (sessions.isEmpty()) item { EmptyNote(stringResource(R.string.sessions_empty)) }
             items(sessions, key = { it.id }) { s ->
-                SessionCard(s, bySession[s.id].orEmpty(), grips, routines, actions)
+                SessionCard(s, bySession[s.id].orEmpty(), grips, routines) { actions.onOpenSession(s.id) }
             }
         }
     }
 }
 
+/** The hands by line, marker shape and name: the two colors alone are hard to tell apart for some. */
 @Composable
 private fun Legend() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Hand.entries.forEach { h ->
-            HandBadge(h, size = 18.dp)
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(handRes(h)), style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.width(16.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Hand.entries.forEach { h -> SeriesKey(AppTheme.colors.hand(h), stringResource(handRes(h)), square = h == Hand.RIGHT) }
+    }
+}
+
+/**
+ * One routine's sessions over time: pick the routine (the latest one done, unless
+ * [initialRoutineId]) and the number to follow.
+ */
+@Composable
+internal fun RoutineHistoryPanel(
+    past: List<PastSession>,
+    sessions: List<SessionEntity>,
+    routines: List<RoutineEntity>,
+    onOpenSession: (Long) -> Unit,
+    initialRoutineId: Long? = null,
+) {
+    val done = remember(past) { SessionAnalysis.routinesDone(past) }
+    var routineId by rememberSaveable { mutableStateOf(initialRoutineId) }
+    var kpi by rememberSaveable { mutableStateOf(Kpi.FORCE) }
+    Panel(title = stringResource(R.string.routine_history)) {
+        if (done.isEmpty()) {
+            EmptyNote(stringResource(R.string.routine_history_empty))
+        } else {
+            val selected = done.firstOrNull { it == routineId } ?: done.first()
+            ChipRow(done, selected, { routineId = it }) { id ->
+                routines.firstOrNull { it.id == id }?.let { routineTitle(it) }
+                    ?: sessions.firstOrNull { it.routineId == id }?.routineName
+                    ?: stringResource(R.string.session_training)
+            }
+            val points = remember(past, selected) { SessionAnalysis.routineHistory(selected, past) }
+            val metrics = if (points.any { it.kpis.inZonePct != null }) listOf(Kpi.FORCE, Kpi.LOAD, Kpi.IN_ZONE) else listOf(Kpi.FORCE, Kpi.LOAD)
+            val metric = if (kpi in metrics) kpi else Kpi.FORCE
+            SegmentedToggle(metrics, metric, { kpi = it }, Modifier.fillMaxWidth()) {
+                stringResource(
+                    when (it) {
+                        Kpi.FORCE -> R.string.kpi_force
+                        Kpi.LOAD -> R.string.kpi_load
+                        Kpi.IN_ZONE -> R.string.in_zone
+                        Kpi.TUT -> R.string.under_tension
+                    },
+                )
+            }
+            val values = points.mapNotNull { p -> p.kpis.value(metric)?.let { TrendPoint(p.startedAt, it) } }
+            if (values.isNotEmpty()) {
+                HistoryChart(
+                    values,
+                    Modifier.fillMaxWidth().height(170.dp),
+                    ceiling = if (metric == Kpi.IN_ZONE) 100.0 else null,
+                    axisLabel = { v, d -> if (metric == Kpi.LOAD) fmtLoad(v) else fmt(v, d) },
+                    valueLabel = { kpiValue(metric, it) },
+                )
+                val n = values.size
+                val since = plural(R.plurals.routine_sessions_since, n, n, fmtShortDate(values.first().tMs))
+                val change = if (n >= 2) stringResource(R.string.routine_latest, kpiDelta(metric, values[n - 1].value - values[n - 2].value)) else null
+                Text(
+                    listOfNotNull(since, change).joinToString(" "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { onOpenSession(points.last().sessionId) }) { Text(stringResource(R.string.action_open_latest)) }
+            }
         }
     }
+}
+
+/** A KPI's value with its unit, as the chart labels it. */
+private fun kpiValue(k: Kpi, v: Double): String = when (k) {
+    Kpi.FORCE -> fmt(v, 1) + " kg"
+    Kpi.LOAD -> fmtLoad(v) + " kg·s"
+    Kpi.IN_ZONE -> fmt(v, 0) + " %"
+    Kpi.TUT -> tutParts(v).let { (n, u) -> "$n $u" }
 }
 
 /** Per test session: best value per hand for one grip. */
@@ -302,7 +378,7 @@ private fun trendSeries(gripId: Long, sessions: List<SessionEntity>, pulls: List
             val v = if (unit == TrendUnit.KG) kg else StrengthMath.pctBodyWeight(kg, bw[sid] ?: 0.0) ?: return@mapNotNull null
             TrendPoint(hp.maxOf { it.timestamp }, v)
         }
-        TrendSeries(AppTheme.colors.hand(h), points)
+        TrendSeries(AppTheme.colors.hand(h), points, square = h == Hand.RIGHT)
     }
 }
 
@@ -314,9 +390,7 @@ private fun asymmetryPoints(gripId: Long, pulls: List<PullEntity>): List<TrendPo
     }
 
 @Composable
-private fun SessionCard(s: SessionEntity, pulls: List<PullEntity>, grips: List<GripEntity>, routines: List<RoutineEntity>, actions: ProgressActions) {
-    var expanded by rememberSaveable(s.id) { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+private fun SessionCard(s: SessionEntity, pulls: List<PullEntity>, grips: List<GripEntity>, routines: List<RoutineEntity>, onOpen: () -> Unit) {
     val routine = routines.firstOrNull { it.id == s.routineId }
     val title = when {
         routine != null -> routineTitle(routine)
@@ -324,7 +398,7 @@ private fun SessionCard(s: SessionEntity, pulls: List<PullEntity>, grips: List<G
         s.type == SessionType.TEST.name -> stringResource(R.string.session_test)
         else -> stringResource(R.string.session_training)
     }
-    Panel(onClick = { expanded = !expanded }) {
+    Panel(onClick = onOpen) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -345,6 +419,11 @@ private fun SessionCard(s: SessionEntity, pulls: List<PullEntity>, grips: List<G
                     },
                 )
             }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.open_session),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         pulls.groupBy { it.gripId }.forEach { (gid, list) ->
             val l = list.filter { it.hand == Hand.LEFT.code }.maxOfOrNull { it.peakKg }
@@ -360,40 +439,5 @@ private fun SessionCard(s: SessionEntity, pulls: List<PullEntity>, grips: List<G
                 }
             }
         }
-        if (expanded) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            pulls.forEach { p ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HandBadge(Hand.fromCode(p.hand), size = 20.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(gripNameFor(p.gripId, p.gripName, grips), style = MaterialTheme.typography.bodySmall)
-                        val type = enumOrNull<SetType>(p.setType)
-                        Text(
-                            (type?.let { stringResource(setTypeRes(it)) } ?: p.setType) + " " + p.setIndex +
-                                (p.targetKg?.let { " · " + stringResource(R.string.target_short, fmt(it, 1)) } ?: ""),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(stringResource(R.string.peak_avg_value, fmt(p.peakKg, 1), fmt(p.avgKg, 1)), style = MaterialTheme.typography.bodySmall)
-                    p.timeInZonePct?.let {
-                        Spacer(Modifier.width(6.dp))
-                        Pill(stringResource(R.string.in_zone_value, fmt(it, 0)), MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (s.notes.isNotBlank()) Text(s.notes, style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.action_delete_session), color = AppTheme.colors.bad) }
-        }
-    }
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.delete_session_title)) },
-            text = { Text(stringResource(R.string.delete_session_text)) },
-            confirmButton = { TextButton(onClick = { confirmDelete = false; actions.onDeleteSession(s.id) }) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
     }
 }

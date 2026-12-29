@@ -5,16 +5,20 @@ import androidx.lifecycle.viewModelScope
 import com.chindec.trainer.AppContainer
 import com.chindec.trainer.data.PullEntity
 import com.chindec.trainer.data.SessionEntity
+import com.chindec.trainer.data.pastSessionsOf
 import com.chindec.trainer.domain.CsvExporter
+import com.chindec.trainer.domain.PastSession
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProgressViewModel(private val c: AppContainer) : ViewModel() {
@@ -28,9 +32,10 @@ class ProgressViewModel(private val c: AppContainer) : ViewModel() {
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else c.repo.observePulls(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    fun deleteSession(id: Long) {
-        viewModelScope.launch { c.repo.deleteSession(id) }
-    }
+    /** The same sessions read for comparisons (routine history), worked out off the main thread. */
+    val past: StateFlow<List<PastSession>> = combine(sessions, pulls) { s, p -> pastSessionsOf(s, p) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** CSV of every session of every user (UTF-8 with BOM so spreadsheet apps detect the encoding). */
     suspend fun exportCsv(): String = "\uFEFF" + CsvExporter.toCsv(c.repo.exportRows())

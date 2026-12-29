@@ -5,8 +5,8 @@ package com.chindec.trainer.ui
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -46,11 +46,12 @@ import com.chindec.trainer.ui.components.AppIcons
 import com.chindec.trainer.ui.live.LiveScreen
 import com.chindec.trainer.ui.progress.ProgressScreen
 import com.chindec.trainer.ui.progress.RewardsScreen
+import com.chindec.trainer.ui.report.SessionScreen
 import com.chindec.trainer.ui.settings.InspectorScreen
 import com.chindec.trainer.ui.settings.SettingsScreen
+import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.train.RoutineEditorScreen
 import com.chindec.trainer.ui.train.RunnerScreen
-import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.train.TrainScreen
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,7 @@ object Routes {
     const val RUN = "run/{id}"
     const val TEST = "test/{gripId}"
     const val REWARDS = "rewards"
+    const val SESSION = "session/{id}"
 }
 
 private data class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector)
@@ -117,6 +119,7 @@ fun ChindecAppUi(container: AppContainer) {
             newRoutine = { nav.open("routine/0") },
             selectProfile = { id -> scope.launch { container.settings.update { it.copy(activeProfileId = id) } } },
             openRewards = { nav.open(Routes.REWARDS) },
+            openSession = { id -> nav.open("session/$id") },
         )
     }
 
@@ -162,6 +165,9 @@ fun ChindecAppUi(container: AppContainer) {
                 composable(Routes.SETTINGS) { SettingsScreen(container) }
                 composable(Routes.INSPECTOR) { entry -> InspectorScreen(container, onBack = { nav.close(entry) }) }
                 composable(Routes.REWARDS) { entry -> RewardsScreen(container, onBack = { nav.close(entry) }) }
+                composable(Routes.SESSION, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                    SessionScreen(container, entry.arguments?.getLong("id") ?: 0L, onBack = { nav.close(entry) })
+                }
                 composable(Routes.ROUTINE, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                     RoutineEditorScreen(container, entry.arguments?.getLong("id") ?: 0L, onBack = { nav.close(entry) })
                 }

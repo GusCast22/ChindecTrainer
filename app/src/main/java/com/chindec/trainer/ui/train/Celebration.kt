@@ -129,6 +129,7 @@ fun RewardsCelebration(
                             if (prevKg != null) Pill("+" + fmt(r.kg - prevKg, 1), AppTheme.colors.good)
                         }
                     }
+                    Text(stringResource(R.string.records_quip), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 

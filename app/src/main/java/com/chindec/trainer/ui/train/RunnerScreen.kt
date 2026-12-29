@@ -51,17 +51,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.chindec.trainer.AppContainer
 import com.chindec.trainer.R
 import com.chindec.trainer.ble.LinkState
 import com.chindec.trainer.domain.Freshness
-import com.chindec.trainer.domain.Hand
 import com.chindec.trainer.domain.Look
 import com.chindec.trainer.domain.PainStatus
 import com.chindec.trainer.domain.PlannedRep
+import com.chindec.trainer.domain.SessionAnalysis
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StrengthMath
 import com.chindec.trainer.ui.LocalAppActions
@@ -87,6 +86,9 @@ import com.chindec.trainer.ui.components.fmtClock
 import com.chindec.trainer.ui.components.handRes
 import com.chindec.trainer.ui.components.phaseFill
 import com.chindec.trainer.ui.components.setTypeRes
+import com.chindec.trainer.ui.report.GripPanel
+import com.chindec.trainer.ui.report.PullByPullHeader
+import com.chindec.trainer.ui.report.SessionSummary
 import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.theme.NumeralFamily
 import kotlin.math.ceil
@@ -527,10 +529,24 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
                     .groupBy { it.rep.hand }.values.map { it.last() }.sortedBy { it.rep.index }
                     .forEach { LastPullCard(it) }
             }
+            // A long rest gets a line to read; a hand switch is too short for one.
+            if (resting && state.phaseTotalMs >= QUIP_MIN_REST_MS) {
+                Text(
+                    stringResource(restQuips[current.index % restQuips.size]),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+            }
         }
         RunnerControls(state, resting, actions)
     }
 }
+
+private const val QUIP_MIN_REST_MS = 30_000L
+
+private val restQuips = listOf(R.string.rest_quip_1, R.string.rest_quip_2, R.string.rest_quip_3, R.string.rest_quip_4, R.string.rest_quip_5)
 
 /** Who pulls next and how: the hand is the biggest thing after the numbers. */
 @Composable
@@ -682,42 +698,52 @@ fun inZoneColor(pct: Double): Color = when {
 @Composable
 private fun RunnerSummary(state: RunnerState, actions: RunnerActions) {
     val checkIn = remember { CheckInState() }
-    val done = state.results.filter { !it.skipped }
-    // Session results leave the warm-up out unless that is all there was.
-    val main = done.filter { it.rep.setType != SetType.WARMUP }.ifEmpty { done }
+    // What saving keeps, read the way a saved session is: the report and the comparisons agree.
+    val kept = remember(state.results) { state.results.filter { it.kept } }
+    val pulls = remember(kept) { kept.map { it.toReportPull() } }
+    val report = remember(pulls) { SessionAnalysis.report(pulls) }
+    val history = remember(pulls, state.past, state.routineId) {
+        state.past?.let { SessionAnalysis.history(pulls, state.routineId, Long.MAX_VALUE, it) }
+    }
     LazyColumn(
         // The notes field sits at the bottom: keep it above the keyboard.
         Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Panel {
-                Text(stringResource(R.string.session_complete), style = MaterialTheme.typography.headlineSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StatTile(stringResource(R.string.duration), fmtClock(state.elapsedSec), Modifier.weight(1f))
-                    StatTile(stringResource(R.string.pulls), "${done.size}/${state.reps.size}", Modifier.weight(1f))
-                    val zone = main.mapNotNull { it.timeInZonePct }
-                    if (zone.isNotEmpty()) {
-                        StatTile(stringResource(R.string.in_zone), fmt(zone.average(), 0), Modifier.weight(1f), unit = "%", color = inZoneColor(zone.average()))
+        if (kept.isEmpty()) {
+            item {
+                Panel {
+                    Text(stringResource(R.string.session_complete), style = MaterialTheme.typography.headlineSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatTile(stringResource(R.string.duration), fmtClock(state.elapsedSec), Modifier.weight(1f))
+                        StatTile(stringResource(R.string.pulls), "0/${state.reps.size}", Modifier.weight(1f))
                     }
                 }
             }
-        }
-        if (done.isEmpty()) {
             item { Banner(stringResource(R.string.no_data_text), kind = BannerKind.WARN, title = stringResource(R.string.no_data_title)) }
             item {
                 Button(onClick = actions.onDiscard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_close)) }
             }
             return@LazyColumn
         }
-        val tests = done.filter { it.rep.isMaxEffort }
-        if (tests.isNotEmpty()) item { NewMaxPanel(tests) }
-        item { ResultsByGrip(main) }
-        item {
+        item(key = "summary") {
+            SessionSummary(
+                report = report,
+                history = history,
+                title = stringResource(R.string.session_complete),
+                durationSec = state.elapsedSec,
+                pullsText = "${kept.size}/${state.reps.size}",
+                compared = state.past != null,
+            )
+        }
+        if (report.maxTest) item(key = "hint") { Banner(stringResource(R.string.test_results_hint), kind = BannerKind.INFO) }
+        item(key = "pulls") { PullByPullHeader(report.maxTest) }
+        items(report.grips, key = { "grip-${it.gripId}" }) { g -> GripPanel(g, g.gripName, history) }
+        item(key = "checkin") {
             Panel(title = stringResource(R.string.checkin_title)) { CheckInFields(checkIn) }
         }
-        item {
+        item(key = "save") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = actions.onDiscard, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_discard)) }
                 Button(
@@ -725,59 +751,6 @@ private fun RunnerSummary(state: RunnerState, actions: RunnerActions) {
                     enabled = !state.saving,
                     modifier = Modifier.weight(2f),
                 ) { Text(stringResource(R.string.action_save)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NewMaxPanel(tests: List<RepResult>) {
-    Panel(title = stringResource(R.string.test_results)) {
-        tests.groupBy { it.rep.gripId }.values.forEach { list ->
-            Text(list.first().rep.gripName, style = MaterialTheme.typography.titleSmall)
-            Hand.entries.forEach { hand ->
-                val hr = list.filter { it.rep.hand == hand }
-                if (hr.isNotEmpty()) {
-                    val best = hr.maxOf { it.peakKg }
-                    val prev = hr.first().rep.maxKg
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        HandBadge(hand, size = 22.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(fmt(best, 1) + " kg", fontFamily = NumeralFamily, fontSize = 22.sp, modifier = Modifier.weight(1f))
-                        when {
-                            prev == null -> Pill(stringResource(R.string.first_max), AppTheme.colors.good)
-                            best > prev -> Pill("+" + fmt(best - prev, 1) + " kg", AppTheme.colors.good)
-                            else -> Pill(fmt(best - prev, 1) + " kg", AppTheme.colors.warn)
-                        }
-                    }
-                }
-            }
-        }
-        Text(stringResource(R.string.test_results_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun ResultsByGrip(done: List<RepResult>) {
-    Panel(title = stringResource(R.string.results)) {
-        done.groupBy { it.rep.gripId }.values.forEachIndexed { i, list ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Text(list.first().rep.gripName, style = MaterialTheme.typography.titleSmall)
-            Hand.entries.forEach { hand ->
-                val hr = list.filter { it.rep.hand == hand }
-                if (hr.isNotEmpty()) {
-                    val zone = hr.mapNotNull { it.timeInZonePct }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        HandBadge(hand, size = 22.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(R.string.result_line, hr.size, fmt(hr.maxOf { it.peakKg }, 1), fmt(hr.map { it.avgKg }.average(), 1)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (zone.isNotEmpty()) Pill(stringResource(R.string.in_zone_value, fmt(zone.average(), 0)), inZoneColor(zone.average()))
-                    }
-                }
             }
         }
     }

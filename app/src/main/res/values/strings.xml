@@ -46,7 +46,7 @@
     <string name="asym_advice">Routines start with the weaker hand and add an extra set for it (Settings › Training).</string>
     <string name="asym_pill">Δ %1$s%%</string>
     <string name="asym_title">%3$s · %1$s %2$s%% weaker</string>
-    <string name="asym_trend_empty">Test both hands on this grip to see the asymmetry.</string>
+    <string name="asym_trend_empty">Test both hands on this grip to see the asymmetry. No picking favourites.</string>
     <string name="asym_trend_hint" formatted="false">Dashed line: 10% threshold. Above it, routines add an extra set for the weaker hand.</string>
     <string name="asymmetry_trend">Asymmetry (L vs R)</string>
     <string name="avg">Avg</string>
@@ -199,7 +199,7 @@
     <string name="new_max_delta">new max +%1$s</string>
     <string name="new_routine">New routine</string>
     <string name="next_up">Next</string>
-    <string name="no_data_text">No force readings were recorded (scale not connected?). There is nothing to save.</string>
+    <string name="no_data_text">No force readings were recorded. Is the scale on and connected, or just napping? There is nothing to save.</string>
     <string name="no_data_title">No data</string>
     <string name="no_max_text" formatted="false">Targets show as % effort until you test it.</string>
     <string name="no_max_title">No max yet for %1$s</string>
@@ -292,8 +292,6 @@
     <string name="restore_read_failed">Couldn\'t read the file. If it is in the cloud, check your connection and try again.</string>
     <string name="restore_text">Backup: %1$s · version %2$s\nUsers: %3$s\nSessions: %4$d · Pulls: %5$d · Custom routines: %6$d\n\nEverything on this phone (users, maxes, history, routines and settings) is replaced by this backup. The app then restarts.</string>
     <string name="restore_title">Restore this backup?</string>
-    <string name="result_line">%1$d pulls · peak %2$s · avg %3$s kg</string>
-    <string name="results">Results</string>
     <string name="retest_hint">Last test was %1$d days ago: retest to keep loads accurate.</string>
     <string name="routine_default_name">My routine</string>
     <string name="routine_not_found">Routine not found.</string>
@@ -313,7 +311,7 @@
     <string name="session_test">Max test</string>
     <string name="session_training">Training</string>
     <string name="sessions">Sessions</string>
-    <string name="sessions_empty">No sessions yet.</string>
+    <string name="sessions_empty">No sessions yet. The fingerboard is getting lonely.</string>
     <string name="set_extra">Extra</string>
     <string name="set_n_of">Set %1$d/%2$d</string>
     <string name="set_test">Test</string>
@@ -341,7 +339,6 @@
     <string name="target_no_max">No max yet: pull at ~%1$s%% effort</string>
     <string name="target_short">target %1$s kg</string>
     <string name="target_zone">Target %1$s–%2$s kg · %3$s–%4$s%%</string>
-    <string name="test_results">Test results</string>
     <string name="test_results_hint">Save to update your maxes: every routine will scale to them.</string>
     <string name="tested_days_ago">Tested %1$d days ago</string>
     <string name="tested_today">Tested today</string>
@@ -350,7 +347,7 @@
     <string name="todays_load">Today\'s load</string>
     <string name="todays_load_hint">Lower it on tired days: every target scales down.</string>
     <string name="training">Training</string>
-    <string name="trend_empty">No tests on this grip yet.</string>
+    <string name="trend_empty">No tests on this grip yet. The scale is curious too.</string>
     <string name="tts_done">Session complete. Well done.</string>
     <string name="tts_kilos">%1$s kilos</string>
     <string name="tts_language">en</string>
@@ -439,7 +436,7 @@
     <string name="channel_streak_desc">On the last day to keep a streak</string>
     <string name="channel_rewards">Badges and weekly recap</string>
     <string name="channel_rewards_desc">Badges unlocked on rest days, and a recap every Sunday</string>
-    <string name="notif_streak_text">Today is the last day. A short session keeps it going.</string>
+    <string name="notif_streak_text">Your streak is hanging by a finger. A short session saves it.</string>
     <string name="notif_badge_title">Badge unlocked: %1$s</string>
     <string name="notif_look_unlocked">New look to try: %1$s.</string>
     <string name="notif_week_title">Your week</string>
@@ -501,6 +498,42 @@
     <string name="badge_warmups_10_desc">Warm up in 10 sessions.</string>
     <string name="badge_early_bird">Early bird</string>
     <string name="badge_early_bird_desc">Start a session before 8 in the morning.</string>
+    <!-- Session report -->
+    <string name="action_open_latest">Open the latest session</string>
+    <string name="all_pulls">All pulls</string>
+    <string name="attempts">Attempts</string>
+    <string name="best">Best</string>
+    <string name="delta_points">%1$s pts</string>
+    <string name="intensity">Intensity</string>
+    <string name="intensity_sub">of your max</string>
+    <string name="kpi_force">Avg force</string>
+    <string name="kpi_load">Load</string>
+    <string name="last_vs_first_set">Last set vs 1st</string>
+    <string name="open_session">Open session</string>
+    <string name="pull_by_pull">Pull by pull</string>
+    <string name="pull_by_pull_hint">One line per pull, the first ones lighter. The band is the target zone.</string>
+    <string name="pull_by_pull_hint_max">One line per attempt, the first ones lighter.</string>
+    <string name="report_first_time">First time on this routine. Next time there\'ll be someone to beat: you.</string>
+    <string name="report_load_hint">Load is force × time over all pulls.</string>
+    <string name="report_vs_previous">Changes are against the time before on this routine (%1$s); the lines show the sessions up to this one.</string>
+    <string name="routine_history">Routine history</string>
+    <string name="routine_history_empty">Train a routine and its history shows up here. No pressure. Well, some pressure: about 40 kg.</string>
+    <string name="routine_latest">%1$s on the session before.</string>
+    <string name="session_not_found">This session is no longer here.</string>
+    <string name="verdict_logged">Logged. Your tendons thank you (quietly).</string>
+    <string name="verdict_missed">The target zone missed you. Next time, say hi.</string>
+    <string name="verdict_new_max">Stronger than last time. The scale has been informed.</string>
+    <string name="verdict_on_target">Dialled in: right on target.</string>
+    <string name="verdict_solid">Solid session. The board approves.</string>
+    <string name="verdict_test">Tested. Now the routines know who they\'re dealing with.</string>
+    <string name="vs_previous">%1$s vs previous</string>
+    <!-- A little humour, never in the way of the numbers -->
+    <string name="records_quip">Officially, your fingers are now stronger than your excuses.</string>
+    <string name="rest_quip_1">Shake out those forearms.</string>
+    <string name="rest_quip_2">Breathe. The board isn\'t going anywhere.</string>
+    <string name="rest_quip_3">Chalk up, if it makes you feel strong.</string>
+    <string name="rest_quip_4">Resting is training too. Ask your tendons.</string>
+    <string name="rest_quip_5">No scrolling on your phone. Oh, wait.</string>
     <plurals name="streak_label">
         <item quantity="one">day streak</item>
         <item quantity="other">day streak</item>
@@ -556,5 +589,9 @@
     <plurals name="notif_week_streak">
         <item quantity="one">Streak: %1$d day.</item>
         <item quantity="other">Streak: %1$d days.</item>
+    </plurals>
+    <plurals name="routine_sessions_since">
+        <item quantity="one">%1$d session, on %2$s.</item>
+        <item quantity="other">%1$d sessions since %2$s.</item>
     </plurals>
 </resources>

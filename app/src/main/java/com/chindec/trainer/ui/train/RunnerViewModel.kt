@@ -10,6 +10,7 @@ import com.chindec.trainer.data.PullEntity
 import com.chindec.trainer.data.RoutineEntity
 import com.chindec.trainer.data.SessionEntity
 import com.chindec.trainer.data.toSpec
+import com.chindec.trainer.data.traceStepSec
 import com.chindec.trainer.domain.ForceAnalysis
 import com.chindec.trainer.domain.ForceSample
 import com.chindec.trainer.domain.Freshness
@@ -17,7 +18,9 @@ import com.chindec.trainer.domain.Hand
 import com.chindec.trainer.domain.Look
 import com.chindec.trainer.domain.MaxTestProtocol
 import com.chindec.trainer.domain.PainStatus
+import com.chindec.trainer.domain.PastSession
 import com.chindec.trainer.domain.PlannedRep
+import com.chindec.trainer.domain.ReportPull
 import com.chindec.trainer.domain.RoutinePlanner
 import com.chindec.trainer.domain.SessionRewards
 import com.chindec.trainer.domain.SessionType
@@ -28,6 +31,7 @@ import com.chindec.trainer.ui.components.fmt
 import com.chindec.trainer.ui.components.gripNameOf
 import com.chindec.trainer.ui.components.presetDescRes
 import com.chindec.trainer.ui.components.routineTitleOf
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -55,6 +60,34 @@ data class RepResult(
     /** A max-effort pull that beat the max it was compared with. */
     val newBest: Boolean
         get() = rep.isMaxEffort && !skipped && peakKg > 0.0 && (rep.maxKg == null || peakKg > rep.maxKg)
+
+    /** Saving keeps it: really pulled, with force recorded. */
+    val kept: Boolean get() = !skipped && samples.isNotEmpty() && peakKg >= RunnerViewModel.MIN_SAVE_KG
+
+    /** Seconds from the first to the last reading (what a saved pull stores). */
+    val durationSec: Double get() = if (samples.size < 2) 0.0 else (samples.last().tMs - samples.first().tMs) / 1000.0
+
+    /** This pull for the session report, as it will be saved. */
+    fun toReportPull(): ReportPull {
+        val dur = durationSec
+        return ReportPull(
+            gripId = rep.gripId,
+            gripName = rep.gripName,
+            hand = rep.hand,
+            setType = rep.setType,
+            setNumber = rep.setNumber,
+            timestamp = samples.firstOrNull()?.tMs ?: holdStartMs,
+            peakKg = peakKg,
+            avgKg = avgKg,
+            durationSec = dur,
+            targetLowKg = rep.targetLowKg,
+            targetHighKg = rep.targetHighKg,
+            maxKg = rep.maxKg,
+            timeInZonePct = timeInZonePct,
+            trace = RunnerViewModel.downsample(samples),
+            traceStepSec = traceStepSec(if (dur > 0) (samples.size - 1) / dur else 0.0),
+        )
+    }
 }
 
 data class GripMissing(val gripId: Long, val gripName: String, val hands: List<Hand>)
@@ -91,6 +124,10 @@ data class RunnerState(
     val allWarm: Boolean = false,
     /** What saving earned (streak, badges, records), shown before closing. */
     val rewards: SessionRewards? = null,
+    /** The stored routine being run (null for a quick max test). */
+    val routineId: Long? = null,
+    /** The user's saved sessions, loaded when this one ends: what the summary compares it with. */
+    val past: List<PastSession>? = null,
 ) {
     val current: PlannedRep? get() = reps.getOrNull(index)
     val next: PlannedRep? get() = reps.getOrNull(index + 1)
@@ -181,7 +218,7 @@ class RunnerViewModel(
                 grips[s.gripId]?.takeIf { !r.isPreset || !it.archived }?.let { g -> s.toSpec(c.app.gripNameOf(g)) }
             }
             val desc = presetDescRes(r.presetKey)?.let { str(it) } ?: r.description
-            _state.update { it.copy(loading = false, title = c.app.routineTitleOf(r), description = desc) }
+            _state.update { it.copy(loading = false, title = c.app.routineTitleOf(r), description = desc, routineId = r.id) }
         }
         val canWarmUp = baseSpecs.isNotEmpty() && baseSpecs.none { it.setType == SetType.WARMUP }
         fullWarmup = if (canWarmUp) WarmupProtocol.steps(baseSpecs) { id -> grips[id]?.fingers } else emptyList()
@@ -407,6 +444,20 @@ class RunnerViewModel(
         _state.update { it.copy(phase = RunPhase.DONE, paused = false, phaseRemainingMs = 0L) }
         c.cues.restDone()
         c.cues.speak(str(R.string.tts_done))
+        loadPast()
+    }
+
+    /** The user's saved sessions, for the summary to compare this one with (none if they can't be read). */
+    private fun loadPast() {
+        val profileId = c.activeProfile.value?.id
+        viewModelScope.launch {
+            val past = if (profileId == null) {
+                emptyList()
+            } else {
+                runCatching { withContext(Dispatchers.Default) { c.repo.pastSessions(profileId) } }.getOrDefault(emptyList())
+            }
+            _state.update { it.copy(past = past) }
+        }
     }
 
     /**
@@ -481,7 +532,7 @@ class RunnerViewModel(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             val profile = c.activeProfile.value
-            val kept = st.results.filter { !it.skipped && it.samples.isNotEmpty() && it.peakKg >= MIN_SAVE_KG }
+            val kept = st.results.filter { it.kept }
             val earned: SessionRewards? = if (profile != null && kept.isNotEmpty()) {
                 // Streak, badges and records before this session, to tell what it earned.
                 val before = runCatching { c.rewards.snapshot(profile.id) }.getOrNull()
@@ -568,18 +619,23 @@ class RunnerViewModel(
         private const val SPEAK_REST_MIN_SEC = 8
         const val MIN_SAVE_KG = 1.0
 
-        /** Force trace downsampled to ~10 Hz, "kg;kg;…". */
-        fun traceSummary(samples: List<ForceSample>): String? {
-            if (samples.isEmpty()) return null
-            val out = ArrayList<String>()
-            var nextT = samples.first().tMs
+        /** Force about every 0.1 s (what a saved pull keeps of its trace). */
+        fun downsample(samples: List<ForceSample>): List<Double> {
+            val out = ArrayList<Double>()
+            var nextT = Long.MIN_VALUE
             for (s in samples) {
                 if (s.tMs >= nextT) {
-                    out += String.format(java.util.Locale.US, "%.2f", s.kg)
+                    out += s.kg
                     nextT = s.tMs + 100
                 }
             }
-            return out.joinToString(";")
+            return out
+        }
+
+        /** Force trace downsampled to ~10 Hz, "kg;kg;…". */
+        fun traceSummary(samples: List<ForceSample>): String? {
+            if (samples.isEmpty()) return null
+            return downsample(samples).joinToString(";") { String.format(java.util.Locale.US, "%.2f", it) }
         }
     }
 }

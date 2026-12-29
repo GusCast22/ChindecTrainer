@@ -45,7 +45,7 @@
     <string name="asym_advice">Las rutinas empiezan por la mano más débil y le añaden una serie extra (Ajustes › Entrenamiento).</string>
     <string name="asym_pill">Δ %1$s %%</string>
     <string name="asym_title">%3$s · %1$s %2$s %% más débil</string>
-    <string name="asym_trend_empty">Haz el test con las dos manos en este agarre para ver la asimetría.</string>
+    <string name="asym_trend_empty">Haz el test con las dos manos en este agarre para ver la asimetría. Sin favoritismos.</string>
     <string name="asym_trend_hint" formatted="false">Línea discontinua: umbral del 10 %. Por encima, las rutinas añaden una serie extra para la mano más débil.</string>
     <string name="asymmetry_trend">Asimetría (I vs D)</string>
     <string name="avg">Media</string>
@@ -198,7 +198,7 @@
     <string name="new_max_delta">nuevo máx. +%1$s</string>
     <string name="new_routine">Nueva rutina</string>
     <string name="next_up">Siguiente</string>
-    <string name="no_data_text">No se registraron lecturas de fuerza (¿báscula desconectada?). No hay nada que guardar.</string>
+    <string name="no_data_text">No se registraron lecturas de fuerza. ¿Está la báscula encendida y conectada, o echándose una siesta? No hay nada que guardar.</string>
     <string name="no_data_title">Sin datos</string>
     <string name="no_max_text" formatted="false">Los objetivos se muestran como % de esfuerzo hasta que hagas el test.</string>
     <string name="no_max_title">Aún no hay máximo de %1$s</string>
@@ -291,8 +291,6 @@
     <string name="restore_read_failed">No se pudo leer el archivo. Si está en la nube, revisa la conexión y vuelve a intentarlo.</string>
     <string name="restore_text">Copia: %1$s · versión %2$s\nUsuarios: %3$s\nSesiones: %4$d · Tirones: %5$d · Rutinas propias: %6$d\n\nTodo lo que hay en este móvil (usuarios, máximos, historial, rutinas y ajustes) se sustituye por esta copia. Después la app se reinicia.</string>
     <string name="restore_title">¿Restaurar esta copia?</string>
-    <string name="result_line">%1$d tirones · pico %2$s · media %3$s kg</string>
-    <string name="results">Resultados</string>
     <string name="retest_hint">El último test fue hace %1$d días: repítelo para mantener las cargas al día.</string>
     <string name="routine_default_name">Mi rutina</string>
     <string name="routine_not_found">Rutina no encontrada.</string>
@@ -312,7 +310,7 @@
     <string name="session_test">Test de máximo</string>
     <string name="session_training">Entrenamiento</string>
     <string name="sessions">Sesiones</string>
-    <string name="sessions_empty">Aún no hay sesiones.</string>
+    <string name="sessions_empty">Aún no hay sesiones. La regleta se siente sola.</string>
     <string name="set_extra">Extra</string>
     <string name="set_n_of">Serie %1$d/%2$d</string>
     <string name="set_test">Test</string>
@@ -340,7 +338,6 @@
     <string name="target_no_max">Sin máximo: tira al ~%1$s %% de esfuerzo</string>
     <string name="target_short">objetivo %1$s kg</string>
     <string name="target_zone">Objetivo %1$s–%2$s kg · %3$s–%4$s %%</string>
-    <string name="test_results">Resultados del test</string>
     <string name="test_results_hint">Guarda para actualizar tus máximos: todas las rutinas se escalarán a ellos.</string>
     <string name="tested_days_ago">Test hace %1$d días</string>
     <string name="tested_today">Test hoy</string>
@@ -349,7 +346,7 @@
     <string name="todays_load">Carga de hoy</string>
     <string name="todays_load_hint">Bájala en días de cansancio: todos los objetivos se reducen.</string>
     <string name="training">Entrenamiento</string>
-    <string name="trend_empty">Aún no hay tests en este agarre.</string>
+    <string name="trend_empty">Aún no hay tests en este agarre. La báscula también tiene curiosidad.</string>
     <string name="tts_done">Sesión completada. Buen trabajo.</string>
     <string name="tts_kilos">%1$s kilos</string>
     <string name="tts_language">es</string>
@@ -438,7 +435,7 @@
     <string name="channel_streak_desc">El último día para mantener una racha</string>
     <string name="channel_rewards">Insignias y resumen semanal</string>
     <string name="channel_rewards_desc">Insignias desbloqueadas en días de descanso y un resumen cada domingo</string>
-    <string name="notif_streak_text">Hoy es el último día. Con una sesión corta la mantienes.</string>
+    <string name="notif_streak_text">Tu racha cuelga de un dedo. Una sesión corta la salva.</string>
     <string name="notif_badge_title">Insignia desbloqueada: %1$s</string>
     <string name="notif_look_unlocked">Nuevo aspecto para probar: %1$s.</string>
     <string name="notif_week_title">Tu semana</string>
@@ -500,6 +497,42 @@
     <string name="badge_warmups_10_desc">Calienta en 10 sesiones.</string>
     <string name="badge_early_bird">Al alba</string>
     <string name="badge_early_bird_desc">Empieza una sesión antes de las 8 de la mañana.</string>
+    <!-- Session report -->
+    <string name="action_open_latest">Abrir la última sesión</string>
+    <string name="all_pulls">Todos los tirones</string>
+    <string name="attempts">Intentos</string>
+    <string name="best">Mejor</string>
+    <string name="delta_points">%1$s pts</string>
+    <string name="intensity">Intensidad</string>
+    <string name="intensity_sub">de tu máximo</string>
+    <string name="kpi_force">Fuerza media</string>
+    <string name="kpi_load">Carga</string>
+    <string name="last_vs_first_set">Última serie vs. 1.ª</string>
+    <string name="open_session">Abrir sesión</string>
+    <string name="pull_by_pull">Tirón a tirón</string>
+    <string name="pull_by_pull_hint">Una línea por tirón, los primeros más claros. La franja es la zona objetivo.</string>
+    <string name="pull_by_pull_hint_max">Una línea por intento, los primeros más claros.</string>
+    <string name="report_first_time">Primera vez con esta rutina. La próxima habrá alguien a quien ganar: tú.</string>
+    <string name="report_load_hint">La carga es fuerza × tiempo de todos los tirones.</string>
+    <string name="report_vs_previous">Los cambios son frente a la vez anterior con esta rutina (%1$s); las líneas muestran las sesiones hasta esta.</string>
+    <string name="routine_history">Historial por rutina</string>
+    <string name="routine_history_empty">Entrena una rutina y su historial aparecerá aquí. Sin presión. Bueno, algo de presión: unos 40 kg.</string>
+    <string name="routine_latest">%1$s respecto a la sesión anterior.</string>
+    <string name="session_not_found">Esta sesión ya no está.</string>
+    <string name="verdict_logged">Registrada. Tus tendones te lo agradecen (en silencio).</string>
+    <string name="verdict_missed">La zona objetivo te echó de menos. La próxima, pásate a saludar.</string>
+    <string name="verdict_new_max">Más fuerte que la última vez. La báscula ya está avisada.</string>
+    <string name="verdict_on_target">Clavado: justo en la zona.</string>
+    <string name="verdict_solid">Buena sesión. La regleta lo aprueba.</string>
+    <string name="verdict_test">Test hecho. Ahora las rutinas saben con quién tratan.</string>
+    <string name="vs_previous">%1$s vs. la anterior</string>
+    <!-- Un poco de humor, sin estorbar a los números -->
+    <string name="records_quip">Oficialmente, tus dedos ya son más fuertes que tus excusas.</string>
+    <string name="rest_quip_1">Sacude esos antebrazos.</string>
+    <string name="rest_quip_2">Respira. La regleta no se va a ir a ningún sitio.</string>
+    <string name="rest_quip_3">Ponte magnesio, si te hace sentir fuerte.</string>
+    <string name="rest_quip_4">Descansar también es entrenar. Pregúntale a tus tendones.</string>
+    <string name="rest_quip_5">Nada de mirar el móvil. Ah, espera.</string>
     <plurals name="streak_label">
         <item quantity="one">día de racha</item>
         <item quantity="other">días de racha</item>
@@ -555,5 +588,9 @@
     <plurals name="notif_week_streak">
         <item quantity="one">Racha: %1$d día.</item>
         <item quantity="other">Racha: %1$d días.</item>
+    </plurals>
+    <plurals name="routine_sessions_since">
+        <item quantity="one">%1$d sesión, el %2$s.</item>
+        <item quantity="other">%1$d sesiones desde el %2$s.</item>
     </plurals>
 </resources>

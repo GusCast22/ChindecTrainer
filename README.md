@@ -19,6 +19,12 @@ then install 2.2. Older builds can't make backups: if you want a record of your 
 CSV from Progress first. From 2.2 on, every build is signed with the same key
 (`app/signing/debug.p12`), so updates install over the old app and keep all your data.
 
+**New in 2.6:** after every session, a report with its key numbers, each against the time before
+on the same routine with its recent trend, and every pull drawn per grip and hand. Saved sessions
+open the same report from Progress, which also charts each routine's history (see
+[Session report](#session-report)). And a little humour here and there. The update installs over
+2.5 and keeps all your data (no database change).
+
 **New in 2.5:** a daily streak, badges, records, training stats and looks to unlock, with optional
 reminders (see [Streaks and badges](#streaks-and-badges)). The built-in routines now run both
 hands back to back, then rest (see [Built-in routines](#built-in-routines)). The update installs
@@ -202,6 +208,23 @@ packet was rejected.
   packet confirms them.
 * The 50 g resolution (d = 50 g) means readings move in 0.05 kg steps.
 
+## Session report
+
+Shown when a session ends (before saving) and when you open a saved session from Progress. The
+warm-up is left out, unless that is all there was.
+
+* **The numbers:** duration, pulls and intensity (hold force as % of your max). For training also
+  average force, time in the target zone, time under tension and load (force × time over all
+  pulls, kg·s). Each one shows its change against the time before on the same routine and a small
+  line of the last sessions, ending with this one.
+* **Pull by pull:** each grip with one chart per hand, every pull drawn over the others (the first
+  ones lighter) on the same scale for both hands, with the target zone as a band. Below, each
+  hand's average and its change, time in zone and how the last set compares with the first (taken
+  against its target, so a planned change isn't counted). For a max test: the best pull against
+  the max it tried to beat, and every attempt.
+* **Progress:** tap a session for its report, every pull and Delete. *Routine history* charts any
+  routine you trained over time (average force, load or time in zone).
+
 ## Streaks and badges
 
 Everything here is worked out from the sessions you saved, so it needs no setup and nothing leaves
@@ -228,7 +251,7 @@ the phone.
   automatically, analysed (peak, and a sustained average that excludes the ramp and the release)
   and saved to the hand you tap.
 * **Progress:** current max per grip and hand (kg and % BW), max trend per grip (peak or average,
-  kg or % BW), asymmetry over time, and a session list with details.
+  kg or % BW), asymmetry over time, routine history, and the sessions, each with its report.
 * **CSV export** (share sheet or save to a file): UTF-8 with BOM, RFC 4180 quoting, formulas
   neutralized. Columns stay in English.
 * **Custom grips and routines:** sets, reps per set with "off" time, % targets (low/high or a
@@ -244,13 +267,15 @@ app/src/main/java/com/chindec/trainer/
               quiet scan, unit-tested), ForceRepository
               (device match, decode, spike filter, trace, link state), CuePlayer (beeps, vibration, TTS)
   domain/     ForceDecoder, AdParser, ForceAnalysis, PullDetector, StrengthMath, Baselines,
-              RoutinePlanner, Protocols, WarmGrips, CsvExporter (pure Kotlin, unit-tested)
+              RoutinePlanner, Protocols, WarmGrips, SessionReport (KPIs, comparisons), CsvExporter
+              (pure Kotlin, unit-tested)
   data/       Room entities/DAOs/AppDatabase (+ v1→v2→v3 migrations), SeedData (presets), TrainingRepository,
               SettingsRepository (DataStore), Backup (backup file = database copy + settings)
-  ui/         Compose: train (home, runner, editor), live, progress, settings (+ inspector, backup), theme
+  ui/         Compose: train (home, runner, editor), report (session report), live, progress,
+              settings (+ inspector, backup), theme
 app/src/main/res/values(-es)/strings.xml   English / Spanish
 app/src/test/  JUnit: decoding, analysis, pull detection, baselines, planner, warm-up, presets, CSV,
-               scan restarts;
+               scan restarts, session report;
                Robolectric: database migrations, backup/restore, every routine run end to end (EN + ES),
                string resources; Roborazzi: screenshots
 app/signing/debug.p12   the debug signing key (password "android") shared by all builds

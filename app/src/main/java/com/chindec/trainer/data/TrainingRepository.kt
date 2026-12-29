@@ -6,6 +6,7 @@ import com.chindec.trainer.domain.Baselines
 import com.chindec.trainer.domain.ExportRow
 import com.chindec.trainer.domain.GripSets
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.PastSession
 import com.chindec.trainer.domain.PullLog
 import com.chindec.trainer.domain.SessionLog
 import com.chindec.trainer.domain.SetType
@@ -61,6 +62,11 @@ class TrainingRepository(private val db: AppDatabase) {
     // Sessions
     fun observeSessions(profileId: Long): Flow<List<SessionEntity>> = sessionDao.observeForProfile(profileId)
     fun observePulls(profileId: Long): Flow<List<PullEntity>> = sessionDao.observePullsForProfile(profileId)
+    fun observeSession(id: Long): Flow<SessionEntity?> = sessionDao.observe(id)
+
+    /** One user's saved sessions and their pulls, for comparisons (their numbers, not their curves). */
+    suspend fun pastSessions(profileId: Long): List<PastSession> =
+        pastSessionsOf(sessionDao.sessionsForProfile(profileId), sessionDao.pullsForProfile(profileId))
     suspend fun createSession(s: SessionEntity): Long = sessionDao.insert(s)
     suspend fun session(id: Long): SessionEntity? = sessionDao.get(id)
     suspend fun updateSession(s: SessionEntity) = sessionDao.update(s)

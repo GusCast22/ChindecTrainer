@@ -12,12 +12,15 @@ import com.chindec.trainer.AppContainer
 import com.chindec.trainer.data.PullEntity
 import com.chindec.trainer.data.SeedData
 import com.chindec.trainer.data.SessionEntity
+import com.chindec.trainer.data.toReportPull
 import com.chindec.trainer.domain.Badge
 import com.chindec.trainer.domain.ForceSample
 import com.chindec.trainer.domain.Freshness
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.Kpi
 import com.chindec.trainer.domain.PainStatus
 import com.chindec.trainer.domain.PlannedRep
+import com.chindec.trainer.domain.SessionAnalysis
 import com.chindec.trainer.domain.SessionType
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.WarmupProtocol
@@ -29,6 +32,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -407,5 +412,42 @@ class RunnerFlowTest {
     @Test fun unknownRoutineOrGripShowsNotFound() {
         assertTrue(open(routineId = 999_999L).state.value.notFound)
         assertTrue(open(testGripId = 999_999L).state.value.notFound)
+    }
+
+    /**
+     * The summary reads the session the way it is saved (the report and Progress agree), and the
+     * next time on the routine it compares with this one.
+     */
+    @Test fun theSummaryMatchesTheSavedSessionAndComparesWithTheLastOne() {
+        val routineId = presetIds().getValue(SeedData.STRENGTH)
+        val first = open(routineId = routineId)
+        runToEnd(first, skipRests = true)
+        waitUntil("the earlier sessions") { first.state.value.past != null }
+        val st1 = first.state.value
+        val live = st1.results.filter { it.kept }.map { it.toReportPull() }
+        assertNull("nothing earlier on this routine", SessionAnalysis.history(live, st1.routineId, Long.MAX_VALUE, st1.past!!))
+        val saved = save(first)
+        val stored = saved.pulls.sortedBy { it.timestamp }.map { it.toReportPull(saved.session.loadFactor) }
+        val a = SessionAnalysis.kpis(live)
+        val b = SessionAnalysis.kpis(stored)
+        assertEquals(a.pulls, b.pulls)
+        assertEquals(a.tutSec, b.tutSec, 1e-6)
+        assertEquals(a.loadKgS, b.loadKgS, a.loadKgS * 0.005)
+        assertEquals(a.forceKg!!, b.forceKg!!, 1e-6)
+        assertEquals(SessionAnalysis.report(live).grips.map { it.gripId }, SessionAnalysis.report(stored).grips.map { it.gripId })
+
+        val second = open(routineId = routineId)
+        runToEnd(second, skipRests = true) { defaultKg(it) + 1.0 }
+        waitUntil("the earlier sessions") { second.state.value.past != null }
+        val st2 = second.state.value
+        val now = st2.results.filter { it.kept }.map { it.toReportPull() }
+        val h = SessionAnalysis.history(now, st2.routineId, Long.MAX_VALUE, st2.past!!)
+        assertNotNull("the first session to compare with", h)
+        assertEquals(1, h!!.earlier)
+        assertEquals(1.0, h.delta(Kpi.FORCE, SessionAnalysis.kpis(now))!!, 0.05)
+        val trend = h.trend.getValue(Kpi.FORCE)
+        assertEquals(2, trend.size)
+        assertEquals(a.forceKg!!, trend[0], 1e-6)
+        assertEquals(SessionAnalysis.kpis(now).forceKg!!, trend[1], 1e-6)
     }
 }

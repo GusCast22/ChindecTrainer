@@ -29,6 +29,7 @@ class NavActions(
     val newRoutine: () -> Unit = {},
     val selectProfile: (Long) -> Unit = {},
     val openRewards: () -> Unit = {},
+    val openSession: (Long) -> Unit = {},
 )
 
 val LocalNav = staticCompositionLocalOf { NavActions() }
