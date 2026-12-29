@@ -1,25 +1,23 @@
 package com.chindec.trainer.data
 
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.HoldAccuracy
 import com.chindec.trainer.domain.PastSession
 import com.chindec.trainer.domain.ReportPull
 import com.chindec.trainer.domain.SessionAnalysis
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.enumOrNull
-import kotlin.math.max
 
 /** The force points of a saved trace ("kg;kg;…"). */
 fun parseTrace(summary: String?): List<Double> =
     summary?.split(';')?.mapNotNull { it.trim().toDoubleOrNull() } ?: emptyList()
 
-/** Seconds between two points of a saved trace: about 0.1 s, more when the scale sent fewer readings. */
-fun traceStepSec(sampleRateHz: Double): Double =
-    if (sampleRateHz > 0) max(SessionAnalysis.TRACE_STEP_SEC, 1.0 / sampleRateHz) else SessionAnalysis.TRACE_STEP_SEC
-
 /**
  * A saved pull for the session report. Its zone and the max it was scaled to come back from the
  * target it saved: the middle of the zone, at [loadFactor] (its session's "today's load"). Without
- * [withTrace] only the trace's load is kept (comparisons need no curves, and they add up).
+ * [withTrace] only what the trace adds up to is kept (its load, the hold's accuracy): comparisons
+ * need no curves, and they add up. A trace's points spread over the pull's duration, which also
+ * holds for those an irregular scale left unevenly spaced.
  */
 fun PullEntity.toReportPull(loadFactor: Double = 1.0, name: String = gripName, withTrace: Boolean = true): ReportPull {
     val low = targetPctLow
@@ -35,7 +33,7 @@ fun PullEntity.toReportPull(loadFactor: Double = 1.0, name: String = gripName, w
         if (loadFactor > 0) maxKg = mid * 100 / (midPct * loadFactor)
     }
     val trace = parseTrace(traceSummary)
-    val step = traceStepSec(sampleRateHz)
+    val step = SessionAnalysis.traceStep(durationSec, trace.size)
     return ReportPull(
         gripId = gripId,
         gripName = name,
@@ -53,6 +51,8 @@ fun PullEntity.toReportPull(loadFactor: Double = 1.0, name: String = gripName, w
         trace = if (withTrace) trace else emptyList(),
         traceStepSec = step,
         loadKgS = SessionAnalysis.impulse(trace, step, avgKg, durationSec),
+        holdSec = holdSec,
+        accuracy = HoldAccuracy.of(trace, step, holdSec, mid?.takeIf { lowKg != null }, avgKg),
     )
 }
 

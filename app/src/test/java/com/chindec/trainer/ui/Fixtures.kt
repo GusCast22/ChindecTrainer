@@ -340,10 +340,11 @@ object Fixtures {
         }
     }
 
+    /** A pull as the runner records it: from the start of the ramp to the end of the hold. */
     fun result(rep: PlannedRep, peak: Double, t0: Long = 0L): RepResult {
-        val samples = pullCurve(peak, rep.holdSec, t0, rep.rampSec)
         val holdStart = t0 + ((0.5 + rep.rampSec) * 1000).toLong()
         val holdEnd = holdStart + (rep.holdSec * 1000).toLong()
+        val samples = pullCurve(peak, rep.holdSec, t0, rep.rampSec).filter { it.tMs in t0 + 500..holdEnd }
         val window = samples.filter { it.tMs in holdStart..holdEnd }
         val low = rep.targetLowKg
         val high = rep.targetHighKg
@@ -425,7 +426,10 @@ object Fixtures {
         val rep = base.reps[i]
         return base.copy(
             index = i, phase = RunPhase.REST, phaseTotalMs = rep.restAfterSec * 1000L, phaseRemainingMs = 48_000L,
-            results = base.reps.take(i + 1).mapIndexed { k, r -> result(r, r.targetMidKg!! + 0.4, k * 60_000L) },
+            // Left right on target, right a little under (a hold settles at about 96.5 % of the curve's peak).
+            results = base.reps.take(i + 1).mapIndexed { k, r ->
+                result(r, r.targetMidKg!! / 0.965 + if (r.hand == Hand.LEFT) 0.2 else -1.7, k * 60_000L)
+            },
             elapsedSec = 120,
         )
     }
@@ -461,10 +465,15 @@ object Fixtures {
         )
     }
 
-    /** Max holds just finished, before saving: each set a little weaker, against the sessions before. */
-    fun maxHoldsDone(ctx: Context): RunnerState {
+    /**
+     * Max holds just finished, before saving: each set a little weaker, against the sessions before.
+     * [offKg] off every target: a heavy day.
+     */
+    fun maxHoldsDone(ctx: Context, offKg: Double = 0.0): RunnerState {
         val base = runnerSetup(ctx, SeedData.MAX_HOLDS)
-        val results = base.reps.mapIndexed { k, r -> result(r, (r.targetMidKg ?: 20.0) + 1.0 - 0.25 * (r.setNumber - 1), k * 60_000L) }
+        val results = base.reps.mapIndexed { k, r ->
+            result(r, (r.targetMidKg ?: 20.0) / 0.965 + offKg + 0.3 - 0.25 * (r.setNumber - 1), k * 60_000L)
+        }
         return base.copy(
             index = base.reps.lastIndex, phase = RunPhase.DONE, results = results, elapsedSec = 24 * 60 + 10,
             routineId = routineId(SeedData.MAX_HOLDS), past = past,

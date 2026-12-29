@@ -219,8 +219,27 @@ class RunnerFlowTest {
         looper.idle()
         val lighter = holds.state.value.reps.first { it.setType == SetType.WORK && it.gripId == hc && it.hand == Hand.LEFT }
         assertEquals(40.0 * 0.85 * 0.9, lighter.targetLowKg!!, 1e-9)
-        runToEnd(holds, skipRests = true)
-        assertEquals(st.reps.size, save(holds).pulls.size)
+        // 1 kg over every target, wobbling ±0.5 kg: what the holds say, live and once saved.
+        var flip = false
+        runToEnd(holds, skipRests = true) { rep ->
+            flip = !flip
+            defaultKg(rep) + 1.0 + if (flip) 0.5 else -0.5
+        }
+        val kept = holds.state.value.results.filter { it.kept }
+        val pulled = kept.filter { it.rep.setType == SetType.WORK }
+        assertTrue(pulled.isNotEmpty())
+        for (r in pulled) {
+            val a = r.accuracy!!
+            assertEquals(1.0, a.biasKg, 0.1)
+            assertEquals(0.5, a.wobbleKg, 0.05)
+        }
+        val saved = save(holds)
+        assertEquals(st.reps.size, saved.pulls.size)
+        val live = SessionAnalysis.kpis(kept.map { it.toReportPull() }).accuracy!!
+        val stored = SessionAnalysis.kpis(saved.pulls.sortedBy { it.timestamp }.map { it.toReportPull(saved.session.loadFactor) }).accuracy!!
+        assertEquals(live.holds, stored.holds)
+        assertEquals(live.accuracyPct, stored.accuracyPct, 1e-6)
+        assertEquals(live.biasKg, stored.biasKg, 1e-6)
     }
 
     /** No skipping: real rests, countdowns and the warm-up transition, timed like the plan says. */
@@ -434,6 +453,7 @@ class RunnerFlowTest {
         assertEquals(a.tutSec, b.tutSec, 1e-6)
         assertEquals(a.loadKgS, b.loadKgS, a.loadKgS * 0.005)
         assertEquals(a.forceKg!!, b.forceKg!!, 1e-6)
+        assertNull("no max, so no target to match", b.accuracy)
         assertEquals(SessionAnalysis.report(live).grips.map { it.gripId }, SessionAnalysis.report(stored).grips.map { it.gripId })
 
         val second = open(routineId = routineId)

@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,6 +65,7 @@ import com.chindec.trainer.domain.PlannedRep
 import com.chindec.trainer.domain.SessionAnalysis
 import com.chindec.trainer.domain.SetType
 import com.chindec.trainer.domain.StrengthMath
+import com.chindec.trainer.domain.TargetHint
 import com.chindec.trainer.ui.LocalAppActions
 import com.chindec.trainer.ui.LocalChrome
 import com.chindec.trainer.ui.LocalNav
@@ -89,6 +92,12 @@ import com.chindec.trainer.ui.components.setTypeRes
 import com.chindec.trainer.ui.report.GripPanel
 import com.chindec.trainer.ui.report.PullByPullHeader
 import com.chindec.trainer.ui.report.SessionSummary
+import com.chindec.trainer.ui.report.TargetHintBanner
+import com.chindec.trainer.ui.report.accuracyColor
+import com.chindec.trainer.ui.report.accuracyWord
+import com.chindec.trainer.ui.report.biasWord
+import com.chindec.trainer.ui.report.signed
+import com.chindec.trainer.ui.report.steadyWord
 import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.theme.NumeralFamily
 import kotlin.math.ceil
@@ -496,6 +505,15 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
                         if (secLeft < 60) UnitLabel("s", Modifier.alignByBaseline())
                     }
                 }
+                // A long rest gets a line to read, right under the clock; a hand switch is too short for one.
+                if (resting && state.phaseTotalMs >= QUIP_MIN_REST_MS) {
+                    Text(
+                        stringResource(restQuips[current.index % restQuips.size]),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
 
             val best = listOfNotNull(rep.maxKg, state.sessionBest(rep.gripId, rep.hand)).maxOrNull()
@@ -508,6 +526,7 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
                     zoneHigh = rep.targetHighKg,
                     peakKg = if (pulling) state.repPeakKg else null,
                     referenceKg = if (rep.isMaxEffort) best else null,
+                    targetKg = rep.targetMidKg,
                     color = if (pulling) phaseColor else colors.idle,
                     height = 44.dp,
                 )
@@ -525,19 +544,7 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
             val last = state.lastResult
             if (resting && last != null) {
                 // Each hand's latest pull of the set just done (both, when they pulled back to back).
-                state.results.filter { it.rep.stepIndex == last.rep.stepIndex && it.rep.setNumber == last.rep.setNumber }
-                    .groupBy { it.rep.hand }.values.map { it.last() }.sortedBy { it.rep.index }
-                    .forEach { LastPullCard(it) }
-            }
-            // A long rest gets a line to read; a hand switch is too short for one.
-            if (resting && state.phaseTotalMs >= QUIP_MIN_REST_MS) {
-                Text(
-                    stringResource(restQuips[current.index % restQuips.size]),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                )
+                RunnerViewModel.setResults(state.results, last).forEach { LastPullCard(it) }
             }
         }
         RunnerControls(state, resting, actions)
@@ -546,7 +553,16 @@ private fun RunnerActive(state: RunnerState, liveKg: Double?, phaseColor: Color,
 
 private const val QUIP_MIN_REST_MS = 30_000L
 
-private val restQuips = listOf(R.string.rest_quip_1, R.string.rest_quip_2, R.string.rest_quip_3, R.string.rest_quip_4, R.string.rest_quip_5)
+private val restQuips = listOf(
+    R.string.rest_quip_1,
+    R.string.rest_quip_2,
+    R.string.rest_quip_3,
+    R.string.rest_quip_4,
+    R.string.rest_quip_5,
+    R.string.rest_quip_6,
+    R.string.rest_quip_7,
+    R.string.rest_quip_8,
+)
 
 /** Who pulls next and how: the hand is the biggest thing after the numbers. */
 @Composable
@@ -668,11 +684,38 @@ private fun TargetLine(state: RunnerState, rep: PlannedRep) {
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth())
 }
 
+/**
+ * A pull just done. With a target: how closely the hold matched it (how close, which way, how
+ * steady), the plain numbers below; otherwise its peak and average.
+ */
 @Composable
 private fun LastPullCard(r: RepResult) {
     Panel(title = stringResource(R.string.last_pull), trailing = { HandBadge(r.rep.hand, size = 24.dp) }) {
+        val a = r.accuracy
         if (r.skipped) {
             Text(stringResource(R.string.pull_skipped), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else if (a != null) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val tile = Modifier.weight(1f).fillMaxHeight()
+                StatTile(
+                    stringResource(R.string.accuracy),
+                    fmt(a.accuracyPct, 0),
+                    tile,
+                    unit = "%",
+                    color = accuracyColor(a.accuracyPct),
+                    sub = accuracyWord(a.accuracyPct),
+                )
+                StatTile(stringResource(R.string.vs_target), signed(a.biasKg), tile, unit = "kg", sub = biasWord(a.biasPct))
+                StatTile(stringResource(R.string.steadiness), "±" + fmt(a.wobbleKg, 1), tile, unit = "kg", sub = steadyWord(a.wobblePct))
+            }
+            Text(
+                listOfNotNull(
+                    stringResource(R.string.last_pull_detail, fmt(r.avgKg, 1), fmt(r.peakKg, 1)),
+                    r.timeInZonePct?.let { stringResource(R.string.last_pull_zone, fmt(it, 0)) },
+                ).joinToString("  ·  "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile(stringResource(R.string.peak), fmt(r.peakKg, 1), Modifier.weight(1f), unit = "kg")
@@ -738,6 +781,7 @@ private fun RunnerSummary(state: RunnerState, actions: RunnerActions) {
             )
         }
         if (report.maxTest) item(key = "hint") { Banner(stringResource(R.string.test_results_hint), kind = BannerKind.INFO) }
+        TargetHint.of(report.kpis.accuracy)?.let { hint -> item(key = "target-hint") { TargetHintBanner(hint) } }
         item(key = "pulls") { PullByPullHeader(report.maxTest) }
         items(report.grips, key = { "grip-${it.gripId}" }) { g -> GripPanel(g, g.gripName, history) }
         item(key = "checkin") {

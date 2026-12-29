@@ -63,6 +63,8 @@ import com.chindec.trainer.ui.components.routineTitle
 import com.chindec.trainer.ui.components.routineTitleOf
 import com.chindec.trainer.ui.theme.AppTheme
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /** What a routine card shows, derived from its steps and the user's maxes. */
@@ -187,6 +189,22 @@ fun TrainScreen(container: AppContainer) {
     )
 }
 
+/** A line under the title that changes every day. */
+private val taglines = listOf(
+    R.string.tagline_1,
+    R.string.tagline_2,
+    R.string.tagline_3,
+    R.string.tagline_4,
+    R.string.tagline_5,
+    R.string.tagline_6,
+    R.string.tagline_7,
+    R.string.tagline_8,
+    R.string.tagline_9,
+    R.string.tagline_10,
+)
+
+private fun localDay(ms: Long): Long = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay()
+
 @Composable
 fun TrainContent(
     profileName: String?,
@@ -207,6 +225,13 @@ fun TrainContent(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "tagline") {
+                Text(
+                    stringResource(taglines[Math.floorMod(localDay(nowMs), taglines.size.toLong()).toInt()]),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             item { ConnectionBanner(link, showSearching = false) }
             if (gamification != null) {
                 item(key = "streak") { StreakCard(gamification, newBadges, actions.onOpenRewards) }

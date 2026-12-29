@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.chindec.trainer.domain.ForceSample
 import com.chindec.trainer.ui.theme.AppTheme
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -44,6 +45,30 @@ fun niceStep(raw: Double): Double {
         else -> 10.0
     }
     return nf * 10.0.pow(exp)
+}
+
+/**
+ * A y-scale from 0 that fits [maxValue] snugly: the nice step (1, 2, 2.5 or 5 × 10ⁿ) whose 2–5
+ * intervals reach just past it, nearest to 3 intervals on a tie. Returns (step, top).
+ */
+fun fitAxis(maxValue: Double): Pair<Double, Double> {
+    val m = if (maxValue > 0.0 && !maxValue.isNaN()) maxValue else 1.0
+    val exp = floor(log10(m))
+    var best: Triple<Double, Double, Int>? = null
+    for (e in listOf(exp - 1, exp)) {
+        for (base in listOf(1.0, 2.0, 2.5, 5.0, 10.0)) {
+            val step = base * 10.0.pow(e)
+            val n = ceil(m / step - 1e-9).toInt()
+            if (n !in 2..5) continue
+            val top = n * step
+            val b = best
+            if (b == null || top < b.second - 1e-9 || (abs(top - b.second) < 1e-9 && abs(n - 3) < abs(b.third - 3))) {
+                best = Triple(step, top, n)
+            }
+        }
+    }
+    val b = best ?: return niceStep(m / 3).let { it to ceil(m / it) * it }
+    return b.first to b.second
 }
 
 /**
@@ -199,8 +224,8 @@ fun TrendChart(
 }
 
 /**
- * Horizontal force gauge: fill = live force, green band = target zone, white tick = peak,
- * amber tick = reference (e.g. previous max to beat).
+ * Horizontal force gauge: fill = live force, green band = target zone with notches at its middle
+ * (the exact target), white tick = peak, amber tick = reference (e.g. previous max to beat).
  */
 @Composable
 fun ForceGauge(
@@ -211,6 +236,7 @@ fun ForceGauge(
     zoneHigh: Double? = null,
     peakKg: Double? = null,
     referenceKg: Double? = null,
+    targetKg: Double? = null,
     color: Color = AppTheme.colors.brand,
     height: Dp = 30.dp,
 ) {
@@ -229,8 +255,8 @@ fun ForceGauge(
             drawLine(zoneColor, Offset(x(zoneHigh), 0f), Offset(x(zoneHigh), size.height), strokeWidth = 2.dp.toPx())
         }
         val v = valueKg
+        val inset = size.height * 0.2f
         if (v != null && v > 0.0) {
-            val inset = size.height * 0.2f
             val barH = size.height - 2 * inset
             drawRoundRect(
                 color,
@@ -238,6 +264,12 @@ fun ForceGauge(
                 size = Size((x(v) - inset).coerceAtLeast(barH), barH),
                 cornerRadius = CornerRadius(barH / 2f, barH / 2f),
             )
+        }
+        if (targetKg != null && targetKg > 0.0) {
+            // Above and below the fill, so the target stays in sight while reaching it.
+            val w = 3.dp.toPx()
+            drawLine(zoneColor, Offset(x(targetKg), 0f), Offset(x(targetKg), inset), strokeWidth = w)
+            drawLine(zoneColor, Offset(x(targetKg), size.height - inset), Offset(x(targetKg), size.height), strokeWidth = w)
         }
         if (referenceKg != null && referenceKg > 0.0) {
             drawLine(refColor, Offset(x(referenceKg), 0f), Offset(x(referenceKg), size.height), strokeWidth = 3.dp.toPx())

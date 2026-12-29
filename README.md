@@ -19,6 +19,14 @@ then install 2.2. Older builds can't make backups: if you want a record of your 
 CSV from Progress first. From 2.2 on, every build is signed with the same key
 (`app/signing/debug.p12`), so updates install over the old app and keep all your data.
 
+**New in 2.7:** how closely each hold matched its target. After every pull, the rest screen shows
+its accuracy, whether it sat over or under the target and how steady it was, and the voice reads
+the accuracy out during rests. The report and Progress follow accuracy from session to session,
+and a session held clearly over or under target says what that means for your max (see
+[Accuracy](#accuracy)). The force bar marks the exact target. Saved sessions get their accuracy
+too, worked out from the force they saved. Also more humour where you'll actually see it. The
+update installs over 2.6 and keeps all your data (no database change).
+
 **New in 2.6:** after every session, a report with its key numbers, each against the time before
 on the same routine with its recent trend, and every pull drawn per grip and hand. Saved sessions
 open the same report from Progress, which also charts each routine's history (see
@@ -214,16 +222,32 @@ Shown when a session ends (before saving) and when you open a saved session from
 warm-up is left out, unless that is all there was.
 
 * **The numbers:** duration, pulls and intensity (hold force as % of your max). For training also
-  average force, time in the target zone, time under tension and load (force × time over all
-  pulls, kg·s). Each one shows its change against the time before on the same routine and a small
+  average force, accuracy (or time in the target zone, for sessions saved without their force),
+  time under tension and load (force × time over all pulls, kg·s). Each one shows its change against the time before on the same routine and a small
   line of the last sessions, ending with this one.
 * **Pull by pull:** each grip with one chart per hand, every pull drawn over the others (the first
   ones lighter) on the same scale for both hands, with the target zone as a band. Below, each
-  hand's average and its change, time in zone and how the last set compares with the first (taken
-  against its target, so a planned change isn't counted). For a max test: the best pull against
+  hand's average and its change, accuracy, over or under, steadiness, time in zone and how the last
+  set compares with the first (taken against its target, so a planned change isn't counted). For a max test: the best pull against
   the max it tried to beat, and every attempt.
 * **Progress:** tap a session for its report, every pull and Delete. *Routine history* charts any
-  routine you trained over time (average force, load or time in zone).
+  routine you trained over time (force, accuracy, time in zone or load).
+
+## Accuracy
+
+How closely a hold matched its target (the middle of the zone), measured over the hold itself,
+the ramp up left out:
+
+* **Accuracy** = 100 − the typical distance from the target (root mean square), as % of it. 97 or
+  more is on target (typically within 3 %, about half a usual zone); under 94 missed it.
+* **vs target:** the average force minus the target, kg: over (+) or under (−).
+* **Steadiness:** how much the force wandered around its own average (standard deviation, ±kg).
+
+The typical distance splits exactly into the two: error² = bias² + wobble² (the constant and
+variable error of motor-learning studies). Time in zone stays alongside: it counts how long you
+were inside the band, accuracy how far from the target you were. When a session's holds sit more
+than 5 % over target on average, the report suggests a max test (you've probably got stronger);
+more than 5 % under, lowering today's load or retesting.
 
 ## Streaks and badges
 
@@ -267,8 +291,8 @@ app/src/main/java/com/chindec/trainer/
               quiet scan, unit-tested), ForceRepository
               (device match, decode, spike filter, trace, link state), CuePlayer (beeps, vibration, TTS)
   domain/     ForceDecoder, AdParser, ForceAnalysis, PullDetector, StrengthMath, Baselines,
-              RoutinePlanner, Protocols, WarmGrips, SessionReport (KPIs, comparisons), CsvExporter
-              (pure Kotlin, unit-tested)
+              RoutinePlanner, Protocols, WarmGrips, SessionReport (KPIs, comparisons), HoldAccuracy,
+              CsvExporter (pure Kotlin, unit-tested)
   data/       Room entities/DAOs/AppDatabase (+ v1→v2→v3 migrations), SeedData (presets), TrainingRepository,
               SettingsRepository (DataStore), Backup (backup file = database copy + settings)
   ui/         Compose: train (home, runner, editor), report (session report), live, progress,

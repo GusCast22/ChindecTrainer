@@ -24,6 +24,16 @@ data class ReportPull(
     val traceStepSec: Double = SessionAnalysis.TRACE_STEP_SEC,
     /** Impulse: force × time over the whole pull, kg·s (kept when the trace itself is dropped). */
     val loadKgS: Double = SessionAnalysis.impulse(trace, traceStepSec, avgKg, durationSec),
+    /** The planned hold, s: where the trace's hold starts (it ends with the trace). */
+    val holdSec: Double? = null,
+    /** How closely the hold matched the target (kept when the trace is dropped). */
+    val accuracy: HoldAccuracy? = HoldAccuracy.of(
+        trace,
+        traceStepSec,
+        holdSec,
+        if (targetLowKg != null && targetHighKg != null) (targetLowKg + targetHighKg) / 2 else null,
+        avgKg,
+    ),
 ) {
     val isMaxEffort: Boolean get() = setType == SetType.TEST
     val targetMidKg: Double? get() = if (targetLowKg != null && targetHighKg != null) (targetLowKg + targetHighKg) / 2 else null
@@ -43,9 +53,12 @@ data class SessionKpis(
     val intensityPct: Double?,
     /** Mean hold force of the work; for a max test, the mean best pull per grip and hand. */
     val forceKg: Double?,
+    /** How closely the work's holds matched their targets, on average. */
+    val accuracy: AccuracySummary? = null,
 ) {
     fun value(k: Kpi): Double? = when (k) {
         Kpi.FORCE -> forceKg
+        Kpi.ACCURACY -> accuracy?.accuracyPct
         Kpi.LOAD -> loadKgS
         Kpi.IN_ZONE -> inZonePct
         Kpi.TUT -> tutSec
@@ -53,7 +66,7 @@ data class SessionKpis(
 }
 
 /** What the report and the history charts can follow from session to session. */
-enum class Kpi { FORCE, IN_ZONE, TUT, LOAD }
+enum class Kpi { FORCE, ACCURACY, IN_ZONE, TUT, LOAD }
 
 /** One hand on one grip. */
 data class HandReport(
@@ -72,6 +85,8 @@ data class HandReport(
     val zoneHighKg: Double?,
     /** For a max test: the max it tried to beat. */
     val previousMaxKg: Double?,
+    /** How closely the holds matched their targets, on average. */
+    val accuracy: AccuracySummary? = null,
 )
 
 data class GripReport(
@@ -128,6 +143,10 @@ object SessionAnalysis {
     /** Two zone edges closer than this (kg) are the same zone. */
     private const val SAME_ZONE_KG = 0.25
 
+    /** Seconds between two points of a trace of [points] that took [durationSec]: about [TRACE_STEP_SEC]. */
+    fun traceStep(durationSec: Double, points: Int): Double =
+        if (points > 1 && durationSec > 0) durationSec / (points - 1) else TRACE_STEP_SEC
+
     /** Force × time over a trace (trapezoids, negatives as 0); without one, hold force × duration. */
     fun impulse(trace: List<Double>, stepSec: Double, avgKg: Double, durationSec: Double): Double {
         if (trace.size < 2) return avgKg * durationSec
@@ -160,6 +179,7 @@ object SessionAnalysis {
             inZonePct = m.mapNotNull { it.timeInZonePct }.averageOrNull(),
             intensityPct = work.mapNotNull { p -> p.maxKg?.takeIf { it > 0 }?.let { p.avgKg / it * 100 } }.averageOrNull(),
             forceKg = force,
+            accuracy = AccuracySummary.of(work.mapNotNull { it.accuracy }),
         )
     }
 
@@ -188,6 +208,7 @@ object SessionAnalysis {
             zoneLowKg = if (shared) lows.average() else null,
             zoneHighKg = if (shared) highs.average() else null,
             previousMaxKg = pulls.firstOrNull { it.isMaxEffort }?.maxKg,
+            accuracy = AccuracySummary.of(pulls.mapNotNull { it.accuracy }),
         )
     }
 

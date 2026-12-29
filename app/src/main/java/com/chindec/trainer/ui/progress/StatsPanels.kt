@@ -22,8 +22,8 @@ import com.chindec.trainer.domain.BadgeState
 import com.chindec.trainer.domain.Gamification
 import com.chindec.trainer.domain.Hand
 import com.chindec.trainer.ui.components.BadgeTile
-import com.chindec.trainer.ui.components.ChalkCalendar
 import com.chindec.trainer.ui.components.CALENDAR_WEEKS
+import com.chindec.trainer.ui.components.ChalkCalendar
 import com.chindec.trainer.ui.components.HandBadge
 import com.chindec.trainer.ui.components.Panel
 import com.chindec.trainer.ui.components.Pill
@@ -86,6 +86,24 @@ fun TrainingLogPanel(g: Gamification, onOpenRewards: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (st.pulls > 0) {
+            Text(hangFact(st.tutSec), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private const val SONG_SEC = 210.0
+private const val FILM_SEC = 7_200.0
+
+/** All the time under tension, in songs or films: a sense of scale, with a wink. */
+@Composable
+private fun hangFact(tutSec: Double): String {
+    val films = (tutSec / FILM_SEC).toInt()
+    val songs = (tutSec / SONG_SEC).toInt()
+    return when {
+        films >= 1 -> plural(R.plurals.hang_fact_films, films)
+        songs >= 1 -> plural(R.plurals.hang_fact_songs, songs)
+        else -> stringResource(R.string.hang_fact_first)
     }
 }
 

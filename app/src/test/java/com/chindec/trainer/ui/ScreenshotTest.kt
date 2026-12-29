@@ -21,6 +21,7 @@ import com.chindec.trainer.data.AppSettings
 import com.chindec.trainer.data.SeedData
 import com.chindec.trainer.domain.Badge
 import com.chindec.trainer.domain.BaselineSet
+import com.chindec.trainer.domain.Kpi
 import com.chindec.trainer.domain.Look
 import com.chindec.trainer.ui.components.LooksPicker
 import com.chindec.trainer.ui.components.Panel
@@ -291,7 +292,8 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = TALL_ES)
     fun runner_report_es() {
-        val state = Fixtures.maxHoldsDone(ctx)
+        // A heavy day: under every target, so the report says what to do about it.
+        val state = Fixtures.maxHoldsDone(ctx, offKg = -2.6)
         shot("43_runner_report_es", dark = false) { RunnerContent(state, 0.2, Fixtures.link, RunnerActions()) }
     }
 
@@ -308,12 +310,12 @@ class ScreenshotTest {
     }
 
     @Composable
-    private fun RoutineHistory() {
+    private fun RoutineHistory(kpi: Kpi = Kpi.FORCE) {
         ScreenScaffold(title = stringResource(R.string.tab_progress)) { pad ->
             Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 RoutineHistoryPanel(
                     Fixtures.past, Fixtures.history.sessions, Fixtures.routines, onOpenSession = {},
-                    initialRoutineId = Fixtures.routineId(SeedData.MAX_HOLDS),
+                    initialRoutineId = Fixtures.routineId(SeedData.MAX_HOLDS), initialKpi = kpi,
                 )
             }
         }
@@ -324,6 +326,12 @@ class ScreenshotTest {
 
     @Test @Config(qualifiers = PHONE_ES)
     fun routine_history_es() = shot("47_routine_history_es", dark = false) { RoutineHistory() }
+
+    @Test @Config(qualifiers = PHONE)
+    fun routine_history_accuracy() = shot("48_routine_history_accuracy") { RoutineHistory(Kpi.ACCURACY) }
+
+    @Test @Config(qualifiers = PHONE_ES)
+    fun routine_history_accuracy_es() = shot("49_routine_history_accuracy_es", dark = false) { RoutineHistory(Kpi.ACCURACY) }
 
     // ---------------------------------------------------------------- Spanish
 

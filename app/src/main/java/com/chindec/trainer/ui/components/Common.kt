@@ -228,7 +228,8 @@ fun <T> SegmentedToggle(
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (isSel) c else Color.Transparent)
                     .selectable(selected = isSel, onClick = { onSelect(o) }, role = Role.RadioButton)
-                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                    // Four or more share the width: less padding, so their labels fit.
+                    .padding(vertical = 10.dp, horizontal = if (options.size >= 4) 2.dp else 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

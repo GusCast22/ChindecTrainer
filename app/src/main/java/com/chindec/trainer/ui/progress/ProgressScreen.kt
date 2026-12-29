@@ -307,10 +307,11 @@ internal fun RoutineHistoryPanel(
     routines: List<RoutineEntity>,
     onOpenSession: (Long) -> Unit,
     initialRoutineId: Long? = null,
+    initialKpi: Kpi = Kpi.FORCE,
 ) {
     val done = remember(past) { SessionAnalysis.routinesDone(past) }
     var routineId by rememberSaveable { mutableStateOf(initialRoutineId) }
-    var kpi by rememberSaveable { mutableStateOf(Kpi.FORCE) }
+    var kpi by rememberSaveable { mutableStateOf(initialKpi) }
     Panel(title = stringResource(R.string.routine_history)) {
         if (done.isEmpty()) {
             EmptyNote(stringResource(R.string.routine_history_empty))
@@ -322,12 +323,14 @@ internal fun RoutineHistoryPanel(
                     ?: stringResource(R.string.session_training)
             }
             val points = remember(past, selected) { SessionAnalysis.routineHistory(selected, past) }
-            val metrics = if (points.any { it.kpis.inZonePct != null }) listOf(Kpi.FORCE, Kpi.LOAD, Kpi.IN_ZONE) else listOf(Kpi.FORCE, Kpi.LOAD)
+            // Accuracy and time in zone only where some session had a target to match.
+            val metrics = listOf(Kpi.FORCE, Kpi.ACCURACY, Kpi.IN_ZONE, Kpi.LOAD).filter { k -> points.any { it.kpis.value(k) != null } }
             val metric = if (kpi in metrics) kpi else Kpi.FORCE
             SegmentedToggle(metrics, metric, { kpi = it }, Modifier.fillMaxWidth()) {
                 stringResource(
                     when (it) {
-                        Kpi.FORCE -> R.string.kpi_force
+                        Kpi.FORCE -> R.string.kpi_force_short
+                        Kpi.ACCURACY -> R.string.accuracy
                         Kpi.LOAD -> R.string.kpi_load
                         Kpi.IN_ZONE -> R.string.in_zone
                         Kpi.TUT -> R.string.under_tension
@@ -339,7 +342,7 @@ internal fun RoutineHistoryPanel(
                 HistoryChart(
                     values,
                     Modifier.fillMaxWidth().height(170.dp),
-                    ceiling = if (metric == Kpi.IN_ZONE) 100.0 else null,
+                    ceiling = if (metric == Kpi.IN_ZONE || metric == Kpi.ACCURACY) 100.0 else null,
                     axisLabel = { v, d -> if (metric == Kpi.LOAD) fmtLoad(v) else fmt(v, d) },
                     valueLabel = { kpiValue(metric, it) },
                 )
@@ -361,7 +364,7 @@ internal fun RoutineHistoryPanel(
 private fun kpiValue(k: Kpi, v: Double): String = when (k) {
     Kpi.FORCE -> fmt(v, 1) + " kg"
     Kpi.LOAD -> fmtLoad(v) + " kg·s"
-    Kpi.IN_ZONE -> fmt(v, 0) + " %"
+    Kpi.ACCURACY, Kpi.IN_ZONE -> fmt(v, 0) + " %"
     Kpi.TUT -> tutParts(v).let { (n, u) -> "$n $u" }
 }
 

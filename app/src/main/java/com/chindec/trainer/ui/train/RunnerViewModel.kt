@@ -10,11 +10,11 @@ import com.chindec.trainer.data.PullEntity
 import com.chindec.trainer.data.RoutineEntity
 import com.chindec.trainer.data.SessionEntity
 import com.chindec.trainer.data.toSpec
-import com.chindec.trainer.data.traceStepSec
 import com.chindec.trainer.domain.ForceAnalysis
 import com.chindec.trainer.domain.ForceSample
 import com.chindec.trainer.domain.Freshness
 import com.chindec.trainer.domain.Hand
+import com.chindec.trainer.domain.HoldAccuracy
 import com.chindec.trainer.domain.Look
 import com.chindec.trainer.domain.MaxTestProtocol
 import com.chindec.trainer.domain.PainStatus
@@ -22,6 +22,7 @@ import com.chindec.trainer.domain.PastSession
 import com.chindec.trainer.domain.PlannedRep
 import com.chindec.trainer.domain.ReportPull
 import com.chindec.trainer.domain.RoutinePlanner
+import com.chindec.trainer.domain.SessionAnalysis
 import com.chindec.trainer.domain.SessionRewards
 import com.chindec.trainer.domain.SessionType
 import com.chindec.trainer.domain.SetType
@@ -67,6 +68,14 @@ data class RepResult(
     /** Seconds from the first to the last reading (what a saved pull stores). */
     val durationSec: Double get() = if (samples.size < 2) 0.0 else (samples.last().tMs - samples.first().tMs) / 1000.0
 
+    /** The force as a saved pull keeps it. */
+    val trace: List<Double> by lazy { RunnerViewModel.downsample(samples) }
+
+    /** How closely the hold matched the target, read from [trace] as a saved pull is. */
+    val accuracy: HoldAccuracy? by lazy {
+        if (skipped) null else HoldAccuracy.of(trace, SessionAnalysis.traceStep(durationSec, trace.size), rep.holdSec, rep.targetMidKg, avgKg)
+    }
+
     /** This pull for the session report, as it will be saved. */
     fun toReportPull(): ReportPull {
         val dur = durationSec
@@ -84,8 +93,10 @@ data class RepResult(
             targetHighKg = rep.targetHighKg,
             maxKg = rep.maxKg,
             timeInZonePct = timeInZonePct,
-            trace = RunnerViewModel.downsample(samples),
-            traceStepSec = traceStepSec(if (dur > 0) (samples.size - 1) / dur else 0.0),
+            trace = trace,
+            traceStepSec = SessionAnalysis.traceStep(dur, trace.size),
+            holdSec = rep.holdSec,
+            accuracy = accuracy,
         )
     }
 }
@@ -423,6 +434,8 @@ class RunnerViewModel(
         }
         enterPhase(RunPhase.REST, rep.restAfterSec * 1000L)
         if (rep.restAfterSec >= SPEAK_REST_MIN_SEC) {
+            // How each hand of the set just done held its target: heard without looking.
+            setResults(_state.value.results, result).forEach { r -> r.accuracy?.let { parts += accuracyCue(r.rep.hand, it) } }
             parts += str(if (otherHand && next.gripId == rep.gripId) R.string.tts_switch_hands else R.string.tts_rest)
             parts += announcement(next)
             announcedIndex = next.index
@@ -443,7 +456,7 @@ class RunnerViewModel(
         buffer.clear()
         _state.update { it.copy(phase = RunPhase.DONE, paused = false, phaseRemainingMs = 0L) }
         c.cues.restDone()
-        c.cues.speak(str(R.string.tts_done))
+        c.cues.speak(str(DONE_LINES[((startedAtWall / 1000) % DONE_LINES.size).toInt()]))
         loadPast()
     }
 
@@ -457,6 +470,16 @@ class RunnerViewModel(
                 runCatching { withContext(Dispatchers.Default) { c.repo.pastSessions(profileId) } }.getOrDefault(emptyList())
             }
             _state.update { it.copy(past = past) }
+        }
+    }
+
+    /** "Left hand, 94 percent accuracy, under target." */
+    private fun accuracyCue(hand: Hand, a: HoldAccuracy): String {
+        val text = str(R.string.tts_accuracy, str(if (hand == Hand.LEFT) R.string.tts_left_hand else R.string.tts_right_hand), a.accuracyPct.roundToInt())
+        return when {
+            !a.off -> text
+            a.biasKg > 0 -> text + ", " + str(R.string.tts_over)
+            else -> text + ", " + str(R.string.tts_under)
         }
     }
 
@@ -619,15 +642,38 @@ class RunnerViewModel(
         private const val SPEAK_REST_MIN_SEC = 8
         const val MIN_SAVE_KG = 1.0
 
-        /** Force about every 0.1 s (what a saved pull keeps of its trace). */
+        private const val TRACE_STEP_MS = 100L
+
+        /** What the voice says at the end, one of them each time. */
+        private val DONE_LINES = listOf(R.string.tts_done, R.string.tts_done_2, R.string.tts_done_3, R.string.tts_done_4)
+
+        /**
+         * Each hand's latest pull of the set [last] belongs to (both hands when they pulled back to
+         * back), in the order they were pulled.
+         */
+        fun setResults(results: List<RepResult>, last: RepResult): List<RepResult> =
+            results.filter { it.rep.stepIndex == last.rep.stepIndex && it.rep.setNumber == last.rep.setNumber }
+                .groupBy { it.rep.hand }.values.map { it.last() }.sortedBy { it.rep.index }
+
+        /**
+         * The force every 0.1 s from the first reading, each point the reading nearest to it: what a
+         * saved pull keeps of its trace. A fixed grid, so the points keep their time even when the
+         * scale's readings come unevenly (or a few go missing).
+         */
         fun downsample(samples: List<ForceSample>): List<Double> {
-            val out = ArrayList<Double>()
-            var nextT = Long.MIN_VALUE
-            for (s in samples) {
-                if (s.tMs >= nextT) {
-                    out += s.kg
-                    nextT = s.tMs + 100
-                }
+            if (samples.isEmpty()) return emptyList()
+            val t0 = samples.first().tMs
+            val span = samples.last().tMs - t0
+            if (span <= 0) return listOf(samples.first().kg)
+            val out = ArrayList<Double>((span / TRACE_STEP_MS + 1).toInt())
+            var i = 0
+            var t = t0
+            while (t <= t0 + span) {
+                while (i + 1 < samples.size && samples[i + 1].tMs <= t) i++
+                val a = samples[i]
+                val b = samples.getOrNull(i + 1)
+                out += if (b != null && b.tMs - t < t - a.tMs) b.kg else a.kg
+                t += TRACE_STEP_MS
             }
             return out
         }

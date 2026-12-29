@@ -60,9 +60,8 @@ fun PullCurves(
         val w = size.width - leftPad - 2.dp.toPx()
         val h = size.height - topPad - bottomPad
         if (w <= 0f || h <= 0f) return@Canvas
-        val maxKg = max(topKg, 5.0) * 1.08
-        val step = niceStep(maxKg / 3.0)
-        val top = ceil(maxKg / step) * step
+        // Snug: a 40 kg hold tops out at 50, not 60.
+        val (step, top) = fitAxis(max(topKg, 5.0) * 1.08)
         fun y(kg: Double): Float = topPad + h - (kg / top).toFloat().coerceIn(0f, 1f) * h
         val span = max(spanSec, 1.0)
         fun x(sec: Double): Float = leftPad + (sec / span).toFloat().coerceIn(0f, 1f) * w

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -24,10 +25,14 @@ import androidx.compose.ui.unit.sp
 import com.chindec.trainer.R
 import com.chindec.trainer.domain.GripReport
 import com.chindec.trainer.domain.HandReport
+import com.chindec.trainer.domain.HoldAccuracy
 import com.chindec.trainer.domain.Kpi
 import com.chindec.trainer.domain.SessionHistory
 import com.chindec.trainer.domain.SessionKpis
 import com.chindec.trainer.domain.SessionReport
+import com.chindec.trainer.domain.TargetHint
+import com.chindec.trainer.ui.components.Banner
+import com.chindec.trainer.ui.components.BannerKind
 import com.chindec.trainer.ui.components.HandBadge
 import com.chindec.trainer.ui.components.Panel
 import com.chindec.trainer.ui.components.PullCurves
@@ -42,6 +47,7 @@ import com.chindec.trainer.ui.theme.AppTheme
 import com.chindec.trainer.ui.theme.NumeralFamily
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** "+1.2", "−0.8" (a real minus sign), "±0.0" when it rounds to nothing. */
@@ -79,10 +85,52 @@ fun signedSec(sec: Double): String {
 @Composable
 fun kpiDelta(k: Kpi, d: Double): String = when (k) {
     Kpi.FORCE -> signed(d) + " kg"
-    Kpi.IN_ZONE -> stringResource(R.string.delta_points, signed(d, 0))
+    Kpi.ACCURACY, Kpi.IN_ZONE -> stringResource(R.string.delta_points, signed(d, 0))
     Kpi.TUT -> signedSec(d)
     Kpi.LOAD -> (if (d >= 0.5) "+" else if (d <= -0.5) "\u2212" else "±") + fmtLoad(abs(d)) + " kg·s"
 }
+
+/** An accuracy as it reads (whole percents): its color and word follow the number shown. */
+private fun shown(pct: Double): Double = floor(pct + 0.5)
+
+/** Green when a hold was on target, amber close to it, red off. */
+@Composable
+fun accuracyColor(pct: Double): Color = when {
+    shown(pct) >= HoldAccuracy.GOOD_PCT -> AppTheme.colors.good
+    shown(pct) >= HoldAccuracy.FAIR_PCT -> AppTheme.colors.warn
+    else -> AppTheme.colors.bad
+}
+
+/** "laser-guided", "dialled in", "close" or "adrift". */
+@Composable
+fun accuracyWord(pct: Double): String = stringResource(
+    when {
+        shown(pct) >= HoldAccuracy.LASER_PCT -> R.string.acc_laser
+        shown(pct) >= HoldAccuracy.GOOD_PCT -> R.string.acc_good
+        shown(pct) >= HoldAccuracy.FAIR_PCT -> R.string.acc_fair
+        else -> R.string.acc_off
+    },
+)
+
+/** "over", "under" or "centred", for an average [biasPct] off its target. */
+@Composable
+fun biasWord(biasPct: Double): String = stringResource(
+    when {
+        abs(biasPct) < HoldAccuracy.OFF_PCT -> R.string.bias_centred
+        biasPct > 0 -> R.string.bias_over
+        else -> R.string.bias_under
+    },
+)
+
+/** "rock steady", "steady" or "wobbly", for a wobble of [wobblePct] of the target. */
+@Composable
+fun steadyWord(wobblePct: Double): String = stringResource(
+    when {
+        wobblePct <= HoldAccuracy.ROCK_STEADY_PCT -> R.string.steady_rock
+        wobblePct <= HoldAccuracy.STEADY_PCT -> R.string.steady_ok
+        else -> R.string.steady_wobbly
+    },
+)
 
 /** A big number with what it was last time and, below, how it has gone lately (this one is the dot). */
 @Composable
@@ -117,12 +165,18 @@ fun KpiTile(
 /** One line for the session: on target, close, or a miss (with a wink). */
 @Composable
 private fun verdict(report: SessionReport): String {
+    val accuracy = report.kpis.accuracy?.accuracyPct
     val zone = report.kpis.inZonePct
     return stringResource(
         when {
             report.maxTest && report.grips.any { g -> g.hands.any { h -> h.previousMaxKg != null && h.bestKg > h.previousMaxKg } } ->
                 R.string.verdict_new_max
             report.maxTest -> R.string.verdict_test
+            accuracy != null -> when {
+                shown(accuracy) >= HoldAccuracy.GOOD_PCT -> R.string.verdict_on_target
+                shown(accuracy) >= HoldAccuracy.FAIR_PCT -> R.string.verdict_solid
+                else -> R.string.verdict_missed
+            }
             zone == null -> R.string.verdict_logged
             zone >= 85 -> R.string.verdict_on_target
             zone >= 60 -> R.string.verdict_solid
@@ -158,7 +212,7 @@ fun SessionSummary(
             when {
                 report.maxTest -> {
                     val (v, u) = tutParts(k.tutSec)
-                    StatTile(stringResource(R.string.under_tension), v, Modifier.weight(1f), unit = u)
+                    StatTile(stringResource(R.string.hang_time), v, Modifier.weight(1f), unit = u)
                 }
                 k.intensityPct != null -> StatTile(
                     stringResource(R.string.intensity),
@@ -173,7 +227,11 @@ fun SessionSummary(
             val (tut, tutUnit) = tutParts(k.tutSec)
             val tiles = buildList {
                 add(TileSpec(Kpi.FORCE, stringResource(R.string.kpi_force), fmt(k.forceKg, 1), "kg"))
-                if (k.inZonePct != null) add(TileSpec(Kpi.IN_ZONE, stringResource(R.string.in_zone), fmt(k.inZonePct, 0), "%"))
+                // How close to the target says more than how long inside the zone (each hand still shows both).
+                when {
+                    k.accuracy != null -> add(TileSpec(Kpi.ACCURACY, stringResource(R.string.accuracy), fmt(k.accuracy.accuracyPct, 0), "%"))
+                    k.inZonePct != null -> add(TileSpec(Kpi.IN_ZONE, stringResource(R.string.in_zone), fmt(k.inZonePct, 0), "%"))
+                }
                 add(TileSpec(Kpi.TUT, stringResource(R.string.under_tension), tut, tutUnit))
                 add(TileSpec(Kpi.LOAD, stringResource(R.string.kpi_load), fmtLoad(k.loadKgS), "kg·s"))
             }
@@ -188,8 +246,12 @@ fun SessionSummary(
                 } else {
                     stringResource(R.string.report_first_time)
                 }
+                val hints = listOfNotNull(
+                    stringResource(R.string.report_load_hint),
+                    if (k.accuracy != null) stringResource(R.string.report_accuracy_hint) else null,
+                )
                 Text(
-                    caption + " " + stringResource(R.string.report_load_hint),
+                    (listOf(caption) + hints).joinToString(" "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -271,6 +333,11 @@ private fun HandColumn(grip: GripReport, h: HandReport, history: SessionHistory?
             StatLine(stringResource(R.string.attempts), h.pulls.joinToString(" · ") { fmt(it.peakKg, 1) })
         } else {
             StatLine(stringResource(R.string.avg), fmt(h.avgKg, 1) + " kg", last?.let { stringResource(R.string.vs_previous, signed(h.avgKg - it) + " kg") })
+            h.accuracy?.let { a ->
+                StatLine(stringResource(R.string.accuracy), fmt(a.accuracyPct, 0) + " %", accuracyWord(a.accuracyPct))
+                StatLine(stringResource(R.string.vs_target), signed(a.biasKg) + " kg", biasWord(a.biasPct))
+                StatLine(stringResource(R.string.steadiness), "±" + fmt(a.wobbleKg, 1) + " kg", steadyWord(a.wobblePct))
+            }
             h.inZonePct?.let { StatLine(stringResource(R.string.in_zone), fmt(it, 0) + " %") }
             h.changePct?.let { StatLine(stringResource(R.string.last_vs_first_set), signed(it, 0) + " %") }
         }
@@ -290,5 +357,14 @@ private fun StatLine(label: String, value: String, note: String? = null) {
             Text(value, style = MaterialTheme.typography.titleSmall.copy(fontFamily = NumeralFamily))
             if (note != null) Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** A session clearly over or under target: what that says about the max behind it. */
+@Composable
+fun TargetHintBanner(hint: TargetHint, modifier: Modifier = Modifier) {
+    when (hint) {
+        TargetHint.OVER -> Banner(stringResource(R.string.hint_over_text), modifier, kind = BannerKind.INFO, title = stringResource(R.string.hint_over_title))
+        TargetHint.UNDER -> Banner(stringResource(R.string.hint_under_text), modifier, kind = BannerKind.WARN, title = stringResource(R.string.hint_under_title))
     }
 }

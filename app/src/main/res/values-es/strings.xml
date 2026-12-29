@@ -95,7 +95,7 @@
     <string name="default_profile_name">Yo</string>
     <string name="delete_routine_text">Las sesiones pasadas conservan sus resultados.</string>
     <string name="delete_routine_title">¿Eliminar rutina?</string>
-    <string name="delete_session_text">También se borran sus tirones. Si era un test, tus máximos vuelven al test anterior.</string>
+    <string name="delete_session_text">También se borran sus tirones. Si era un test, tus máximos vuelven al test anterior. Tus dedos lo recordarán; la app, no.</string>
     <string name="delete_session_title">¿Eliminar sesión?</string>
     <string name="delete_user">Eliminar usuario</string>
     <string name="delete_user_text">¿Eliminar a %1$s y todas sus sesiones? No se puede deshacer.</string>
@@ -108,7 +108,7 @@
     <string name="edit_routine">Editar rutina</string>
     <string name="edit_user">Editar usuario</string>
     <string name="editor_hint" formatted="false">Los objetivos son % del último máximo de cada mano en el agarre del paso. Usa más de 1 rep por serie para intermitentes (on / off).</string>
-    <string name="exit_done_text">Tus resultados no se han guardado.</string>
+    <string name="exit_done_text">Tus resultados no se han guardado. Si los descartas, la báscula hará como si nada.</string>
     <string name="exit_done_title">¿Descartar sesión?</string>
     <string name="exit_running_text">Termina ahora para revisar y guardar lo que has hecho, o descártalo.</string>
     <string name="exit_running_title">¿Terminar sesión?</string>
@@ -533,6 +533,49 @@
     <string name="rest_quip_3">Ponte magnesio, si te hace sentir fuerte.</string>
     <string name="rest_quip_4">Descansar también es entrenar. Pregúntale a tus tendones.</string>
     <string name="rest_quip_5">Nada de mirar el móvil. Ah, espera.</string>
+    <!-- Accuracy, and more humour (2.7) -->
+    <string name="accuracy">Precisión</string>
+    <string name="vs_target">vs. objetivo</string>
+    <string name="steadiness">Estabilidad</string>
+    <string name="acc_laser">teledirigido</string>
+    <string name="acc_good">clavado</string>
+    <string name="acc_fair">cerca</string>
+    <string name="acc_off">a la deriva</string>
+    <string name="bias_over">por encima</string>
+    <string name="bias_under">por debajo</string>
+    <string name="bias_centred">centrado</string>
+    <string name="steady_rock">como una roca</string>
+    <string name="steady_ok">estable</string>
+    <string name="steady_wobbly">temblón</string>
+    <string name="last_pull_detail">Media %1$s kg · pico %2$s kg</string>
+    <string name="last_pull_zone">%1$s %% en zona</string>
+    <string name="tts_accuracy">%1$s, %2$d por ciento de precisión</string>
+    <string name="tts_over">por encima del objetivo</string>
+    <string name="tts_under">por debajo del objetivo</string>
+    <string name="report_accuracy_hint">La precisión es lo cerca que se quedó tu fuerza del objetivo en cada mantenida (100 es clavado).</string>
+    <string name="hint_over_title">Tu máximo se ha quedado viejo (para bien)</string>
+    <string name="hint_over_text">Has ido por encima del objetivo toda la sesión: seguramente eres más fuerte. Un test de máximo reajustará tus rutinas.</string>
+    <string name="hint_under_title">¿Día pesado?</string>
+    <string name="hint_under_text">Te has quedado por debajo del objetivo casi toda la sesión. En días de cansancio, baja la carga de hoy antes de empezar; si se repite, vuelve a testear tu máximo.</string>
+    <string name="kpi_force_short">Fuerza</string>
+    <string name="hang_time">Colgado</string>
+    <string name="tagline_1">¿Dedos listos? La regleta sí lo está.</string>
+    <string name="tagline_2">Previsión: bombeo intenso, con probabilidad de regletas.</string>
+    <string name="tagline_3">Regletas pequeñas, planes grandes.</string>
+    <string name="tagline_4">Aguanta. Literalmente.</string>
+    <string name="tagline_5">Han llamado tus tendones: que calientes primero.</string>
+    <string name="tagline_6">Arquea con responsabilidad.</string>
+    <string name="tagline_7">La báscula no juzga. Solo pesa.</string>
+    <string name="tagline_8">De diez en diez segundos.</string>
+    <string name="tagline_9">Los dedos fuertes empiezan por tendones pacientes.</string>
+    <string name="tagline_10">Objetivo de hoy: ser un poco menos débil que ayer.</string>
+    <string name="rest_quip_6">Tus antebrazos han puesto una queja. Anotado.</string>
+    <string name="rest_quip_7">Bebe un poco de agua. A los tendones les gusta.</string>
+    <string name="rest_quip_8">Mira la pared como si te debiera un encadene.</string>
+    <string name="tts_done_2">Sesión completada. Tus dedos quieren hablar contigo.</string>
+    <string name="tts_done_3">Hecho. Ve a sacudir esos antebrazos.</string>
+    <string name="tts_done_4">Sesión completada. La regleta te echará de menos.</string>
+    <string name="hang_fact_first">Aún no llevas ni una canción colgado. Dale al play.</string>
     <plurals name="streak_label">
         <item quantity="one">día de racha</item>
         <item quantity="other">días de racha</item>
@@ -592,5 +635,13 @@
     <plurals name="routine_sessions_since">
         <item quantity="one">%1$d sesión, el %2$s.</item>
         <item quantity="other">%1$d sesiones desde el %2$s.</item>
+    </plurals>
+    <plurals name="hang_fact_songs">
+        <item quantity="one">Has colgado lo que dura una canción entera.</item>
+        <item quantity="other">Has colgado lo que duran %1$d canciones.</item>
+    </plurals>
+    <plurals name="hang_fact_films">
+        <item quantity="one">Has colgado lo que dura una película entera. Palomitas no incluidas.</item>
+        <item quantity="other">Has colgado lo que duran %1$d películas. Palomitas no incluidas.</item>
     </plurals>
 </resources>

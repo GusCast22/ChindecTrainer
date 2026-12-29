@@ -96,7 +96,7 @@
     <string name="default_profile_name">Me</string>
     <string name="delete_routine_text">Past sessions keep their results.</string>
     <string name="delete_routine_title">Delete routine?</string>
-    <string name="delete_session_text">Its pulls are removed too. If it was a test, your maxes go back to the previous test.</string>
+    <string name="delete_session_text">Its pulls are removed too. If it was a test, your maxes go back to the previous test. Your fingers will remember; the app won\'t.</string>
     <string name="delete_session_title">Delete session?</string>
     <string name="delete_user">Delete user</string>
     <string name="delete_user_text">Delete %1$s and all of their sessions? This can\'t be undone.</string>
@@ -109,7 +109,7 @@
     <string name="edit_routine">Edit routine</string>
     <string name="edit_user">Edit user</string>
     <string name="editor_hint" formatted="false">Targets are % of each hand\'s latest max on the step\'s grip. Use reps per set &gt; 1 for repeaters (on / off).</string>
-    <string name="exit_done_text">Your results haven\'t been saved.</string>
+    <string name="exit_done_text">Your results haven\'t been saved. Discard them and the scale will pretend this never happened.</string>
     <string name="exit_done_title">Discard session?</string>
     <string name="exit_running_text">Finish now to review and save what you\'ve done, or discard it.</string>
     <string name="exit_running_title">End session?</string>
@@ -534,6 +534,49 @@
     <string name="rest_quip_3">Chalk up, if it makes you feel strong.</string>
     <string name="rest_quip_4">Resting is training too. Ask your tendons.</string>
     <string name="rest_quip_5">No scrolling on your phone. Oh, wait.</string>
+    <!-- Accuracy, and more humour (2.7) -->
+    <string name="accuracy">Accuracy</string>
+    <string name="vs_target">vs target</string>
+    <string name="steadiness">Steadiness</string>
+    <string name="acc_laser">laser-guided</string>
+    <string name="acc_good">dialled in</string>
+    <string name="acc_fair">close</string>
+    <string name="acc_off">adrift</string>
+    <string name="bias_over">over</string>
+    <string name="bias_under">under</string>
+    <string name="bias_centred">centred</string>
+    <string name="steady_rock">rock steady</string>
+    <string name="steady_ok">steady</string>
+    <string name="steady_wobbly">wobbly</string>
+    <string name="last_pull_detail">Avg %1$s kg · peak %2$s kg</string>
+    <string name="last_pull_zone">%1$s%% in zone</string>
+    <string name="tts_accuracy">%1$s, %2$d percent accuracy</string>
+    <string name="tts_over">over target</string>
+    <string name="tts_under">under target</string>
+    <string name="report_accuracy_hint">Accuracy is how close your force stayed to the target during each hold (100 is spot on).</string>
+    <string name="hint_over_title">Your max is out of date (in a good way)</string>
+    <string name="hint_over_text">You held above target all session: you\'ve probably got stronger. A max test will re-scale your routines.</string>
+    <string name="hint_under_title">Heavy day?</string>
+    <string name="hint_under_text">You stayed under target most of the session. On tired days, lower today\'s load before starting; if it keeps happening, retest your max.</string>
+    <string name="kpi_force_short">Force</string>
+    <string name="hang_time">Hang time</string>
+    <string name="tagline_1">Fingers ready? The board certainly is.</string>
+    <string name="tagline_2">Forecast: heavy pump, with a chance of crimps.</string>
+    <string name="tagline_3">Small edges, big plans.</string>
+    <string name="tagline_4">Hang in there. Literally.</string>
+    <string name="tagline_5">Your tendons called. They said warm up first.</string>
+    <string name="tagline_6">Crimp responsibly.</string>
+    <string name="tagline_7">The scale doesn\'t judge. It just weighs.</string>
+    <string name="tagline_8">Ten seconds at a time.</string>
+    <string name="tagline_9">Strong fingers start with patient tendons.</string>
+    <string name="tagline_10">Today\'s goal: slightly less weak than yesterday.</string>
+    <string name="rest_quip_6">Your forearms have filed a complaint. Noted.</string>
+    <string name="rest_quip_7">Sip some water. Tendons like that.</string>
+    <string name="rest_quip_8">Stare at the wall like it owes you a send.</string>
+    <string name="tts_done_2">Session complete. Your fingers would like a word.</string>
+    <string name="tts_done_3">Done. Go shake out those forearms.</string>
+    <string name="tts_done_4">Session complete. The board will miss you.</string>
+    <string name="hang_fact_first">Not one song\'s worth of hanging yet. Press play.</string>
     <plurals name="streak_label">
         <item quantity="one">day streak</item>
         <item quantity="other">day streak</item>
@@ -593,5 +636,13 @@
     <plurals name="routine_sessions_since">
         <item quantity="one">%1$d session, on %2$s.</item>
         <item quantity="other">%1$d sessions since %2$s.</item>
+    </plurals>
+    <plurals name="hang_fact_songs">
+        <item quantity="one">That\'s a whole song\'s worth of hanging.</item>
+        <item quantity="other">That\'s %1$d songs\' worth of hanging.</item>
+    </plurals>
+    <plurals name="hang_fact_films">
+        <item quantity="one">That\'s a whole film\'s worth of hanging. Popcorn not included.</item>
+        <item quantity="other">That\'s %1$d films\' worth of hanging. Popcorn not included.</item>
     </plurals>
 </resources>
